@@ -1,0 +1,18 @@
+# Dependencies & cache
+/node_modules/
+/.npm-cache/
+
+# Build & test outputs
+/dist/
+/coverage/
+/test-results/
+/playwright-report/
+/work/
+*.tsbuildinfo
+
+# Environment & IDE
+.env*
+!.env.example
+/.idea/
+.DS_Store
+npm-debug.log*

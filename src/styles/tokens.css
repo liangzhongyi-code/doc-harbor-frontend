@@ -1,0 +1,536 @@
+/* ==========================================================================
+ * Layer 1: Design Tokens (唯一色碼、字階、間距、圓角、邊框與陰影來源)
+ * 全站其他 CSS 與 Vue 元件嚴禁出現硬編碼 #hex / rgb() / rgba()
+ * ========================================================================== */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Layout & Geometry */
+  --sidebar-w: 244px;
+  --sidebar-collapsed-w: 64px;
+  --topbar-h: 56px;
+  --page-gutter: 28px;
+  --content-max-w: 1440px;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii (Enterprise crisp corners) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-sans: 'Inter', 'Segoe UI', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 22px;
+
+  /* Z-index Scale */
+  --z-sticky: 20;
+  --z-topbar: 30;
+  --z-sidebar: 40;
+  --z-backdrop: 50;
+  --z-expanded: 60;
+  --z-toast: 100;
+
+  /* Default Enterprise Theme: Dark Night (深色夜晚) */
+  --bg: #0f131a;
+  --paper: #161b24;
+  --side: #131821;
+  --surface-subtle: #1c2330;
+  --hover: #202938;
+  --row-hover: #1b2230;
+  --line: #273142;
+  --line-strong: #37455c;
+
+  --fg: #e6ecf5;
+  --fg-secondary: #cbd5e1;
+  --muted: #94a3b8;
+
+  /* Action Color (Indigo) vs Sidebar Brand Color (Warm Amber) */
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-border: rgba(129, 140, 248, 0.36);
+
+  --brand: #f59e0b;
+  --brand-fg: #0f172a;
+  --brand-text: #fbbf24;
+  --brand-soft: rgba(245, 158, 11, 0.16);
+
+  /* Dark Navigation Shell */
+  --shell-bg: #0b0f16;
+  --shell-border: #1e2636;
+  --shell-fg: #f1f5f9;
+  --shell-muted: #94a3b8;
+  --shell-group: #64748b;
+  --shell-hover: #1a2232;
+  --shell-control-bg: #141a24;
+  --shell-control-border: #2c374b;
+
+  /* Semantic Status Badges */
+  --tone-success-bg: rgba(16, 185, 129, 0.16);
+  --tone-success-fg: #6ee7b7;
+  --tone-success-dot: #34d399;
+
+  --tone-info-bg: rgba(56, 189, 248, 0.16);
+  --tone-info-fg: #7dd3fc;
+  --tone-info-dot: #38bdf8;
+
+  --tone-review-bg: rgba(168, 85, 247, 0.18);
+  --tone-review-fg: #d8b4fe;
+  --tone-review-dot: #c084fc;
+
+  --tone-warning-bg: rgba(245, 158, 11, 0.16);
+  --tone-warning-fg: #fcd34d;
+  --tone-warning-dot: #fbbf24;
+
+  --tone-danger-bg: rgba(239, 68, 68, 0.16);
+  --tone-danger-fg: #fca5a5;
+  --tone-danger-dot: #f87171;
+
+  --tone-neutral-bg: rgba(148, 163, 184, 0.14);
+  --tone-neutral-fg: #cbd5e1;
+  --tone-neutral-dot: #94a3b8;
+
+  /* Feedback / Alert */
+  --danger: #f87171;
+  --danger-hover: #ef4444;
+  --danger-border: rgba(248, 113, 113, 0.36);
+  --warning-border: #fbbf24;
+
+  /* Elevation & Surfaces */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.55);
+  --backdrop: rgba(3, 6, 12, 0.72);
+  --frame-bg: #ffffff;
+  --skeleton-base: #222b3a;
+  --skeleton-shine: #2c374a;
+
+  /* Tiptap Rich-Text Semantic Colors */
+  --rich-text-text: #e6ecf5;
+  --rich-text-muted: #94a3b8;
+  --rich-text-blue: #60a5fa;
+  --rich-text-red: #f87171;
+  --rich-text-yellow: #fbbf24;
+  --rich-text-green: #4ade80;
+
+  /* API Preview Workbench Accent Tokens */
+  --api-bar-bg: #1e293b;
+  --api-bar-fg: #f8fafc;
+  --api-bar-tint: rgba(255, 255, 255, 0.14);
+  --api-bar-hover: rgba(255, 255, 255, 0.1);
+  --api-send-bg: #15803d;
+  --api-save-bg: #2563eb;
+}
+
+/* Enterprise Palette 1: Midnight Amber (午夜琥珀) */
+:root[data-theme='midnight'] {
+  color-scheme: light;
+  --bg: #f6f7fb;
+  --paper: #ffffff;
+  --side: #f8fafc;
+  --surface-subtle: #f8fafc;
+  --hover: #f1f5f9;
+  --row-hover: #f8faff;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+
+  --fg: #0f172a;
+  --fg-secondary: #334155;
+  --muted: #64748b;
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-fg: #ffffff;
+  --accent-soft: #eef2ff;
+  --accent-border: #c7d2fe;
+
+  --brand: #f59e0b;
+  --brand-fg: #111827;
+  --brand-text: #b45309;
+  --brand-soft: #fffbeb;
+
+  --shell-bg: #1a2234;
+  --shell-border: #27324a;
+  --shell-fg: #f8fafc;
+  --shell-muted: #94a3b8;
+  --shell-group: #64748b;
+  --shell-hover: #253047;
+  --shell-control-bg: #131927;
+  --shell-control-border: #33415c;
+
+  --tone-success-bg: #ecfdf5;
+  --tone-success-fg: #047857;
+  --tone-success-dot: #10b981;
+  --tone-info-bg: #eff6ff;
+  --tone-info-fg: #1d4ed8;
+  --tone-info-dot: #3b82f6;
+  --tone-review-bg: #f5f3ff;
+  --tone-review-fg: #6d28d9;
+  --tone-review-dot: #8b5cf6;
+  --tone-warning-bg: #fffbeb;
+  --tone-warning-fg: #b45309;
+  --tone-warning-dot: #f59e0b;
+  --tone-danger-bg: #fef2f2;
+  --tone-danger-fg: #b91c1c;
+  --tone-danger-dot: #ef4444;
+  --tone-neutral-bg: #f1f5f9;
+  --tone-neutral-fg: #475569;
+  --tone-neutral-dot: #94a3b8;
+
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-border: #fecaca;
+  --warning-border: #f59e0b;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.12);
+  --shadow-drawer: -12px 0 36px rgba(15, 23, 42, 0.16);
+  --backdrop: rgba(15, 23, 42, 0.48);
+  --skeleton-base: #e2e8f0;
+  --skeleton-shine: #f1f5f9;
+
+  --rich-text-text: #0f172a;
+  --rich-text-muted: #64748b;
+  --rich-text-blue: #4f46e5;
+  --rich-text-red: #b91c1c;
+  --rich-text-yellow: #856000;
+  --rich-text-green: #146c43;
+}
+
+/* Enterprise Palette 2: OmniPay Emerald (翡翠商務) */
+:root[data-theme='omnipay'] {
+  color-scheme: light;
+  --bg: #f5f7fa;
+  --paper: #ffffff;
+  --side: #f8fafc;
+  --surface-subtle: #f8fafc;
+  --hover: #f1f5f9;
+  --row-hover: #f7fbff;
+  --line: #e5e7eb;
+  --line-strong: #cbd5e1;
+
+  --fg: #1f2937;
+  --fg-secondary: #374151;
+  --muted: #64748b;
+
+  --accent: #1677ff;
+  --accent-hover: #0958d9;
+  --accent-fg: #ffffff;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+
+  --brand: #00b980;
+  --brand-fg: #052e20;
+  --brand-text: #00875a;
+  --brand-soft: #ecfdf5;
+
+  --shell-bg: #232b2e;
+  --shell-border: #313c40;
+  --shell-fg: #f8fafc;
+  --shell-muted: #b0bec5;
+  --shell-group: #78909c;
+  --shell-hover: #303b3f;
+  --shell-control-bg: #1b2225;
+  --shell-control-border: #3b484d;
+
+  --tone-success-bg: #ecfdf5;
+  --tone-success-fg: #047857;
+  --tone-success-dot: #10b981;
+  --tone-info-bg: #eff6ff;
+  --tone-info-fg: #1d4ed8;
+  --tone-info-dot: #3b82f6;
+  --tone-review-bg: #f5f3ff;
+  --tone-review-fg: #6d28d9;
+  --tone-review-dot: #8b5cf6;
+  --tone-warning-bg: #fffbeb;
+  --tone-warning-fg: #b45309;
+  --tone-warning-dot: #f59e0b;
+  --tone-danger-bg: #fef2f2;
+  --tone-danger-fg: #b91c1c;
+  --tone-danger-dot: #ef4444;
+  --tone-neutral-bg: #f1f5f9;
+  --tone-neutral-fg: #475569;
+  --tone-neutral-dot: #94a3b8;
+
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-border: #fecaca;
+  --warning-border: #f59e0b;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.12);
+  --shadow-drawer: -12px 0 36px rgba(15, 23, 42, 0.16);
+  --backdrop: rgba(15, 23, 42, 0.48);
+  --skeleton-base: #e2e8f0;
+  --skeleton-shine: #f1f5f9;
+
+  --rich-text-text: #1f2937;
+  --rich-text-muted: #64748b;
+  --rich-text-blue: #1677ff;
+  --rich-text-red: #b91c1c;
+  --rich-text-yellow: #856000;
+  --rich-text-green: #146c43;
+}
+
+/* Enterprise Palette 3: Warm Charcoal × Terracotta (暖炭陶橘) */
+:root[data-theme='terracotta'] {
+  color-scheme: light;
+  --bg: #faf8f5;
+  --paper: #ffffff;
+  --side: #f7f4ef;
+  --surface-subtle: #f7f4ef;
+  --hover: #f2ede6;
+  --row-hover: #fdfbf8;
+  --line: #e7e2dc;
+  --line-strong: #d4cbc1;
+
+  --fg: #27221e;
+  --fg-secondary: #443c35;
+  --muted: #6f665e;
+
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-fg: #ffffff;
+  --accent-soft: #f0fdfa;
+  --accent-border: #99f6e4;
+
+  --brand: #e86f4a;
+  --brand-fg: #ffffff;
+  --brand-text: #c44e2b;
+  --brand-soft: #fff4f0;
+
+  --shell-bg: #262320;
+  --shell-border: #38332f;
+  --shell-fg: #faf8f5;
+  --shell-muted: #bfb7ae;
+  --shell-group: #8a8076;
+  --shell-hover: #36312d;
+  --shell-control-bg: #1d1a18;
+  --shell-control-border: #4a433d;
+
+  --tone-success-bg: #ecfdf5;
+  --tone-success-fg: #047857;
+  --tone-success-dot: #10b981;
+  --tone-info-bg: #f0fdfa;
+  --tone-info-fg: #0f766e;
+  --tone-info-dot: #14b8a6;
+  --tone-review-bg: #f5f3ff;
+  --tone-review-fg: #6d28d9;
+  --tone-review-dot: #8b5cf6;
+  --tone-warning-bg: #fffbeb;
+  --tone-warning-fg: #b45309;
+  --tone-warning-dot: #f59e0b;
+  --tone-danger-bg: #fef2f2;
+  --tone-danger-fg: #b91c1c;
+  --tone-danger-dot: #ef4444;
+  --tone-neutral-bg: #f3efe9;
+  --tone-neutral-fg: #574e47;
+  --tone-neutral-dot: #9e9389;
+
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-border: #fecaca;
+  --warning-border: #f59e0b;
+
+  --shadow-xs: 0 1px 2px rgba(39, 34, 30, 0.04);
+  --shadow-sm: 0 2px 6px rgba(39, 34, 30, 0.06);
+  --shadow-md: 0 10px 28px rgba(39, 34, 30, 0.12);
+  --shadow-drawer: -12px 0 36px rgba(39, 34, 30, 0.16);
+  --backdrop: rgba(39, 34, 30, 0.48);
+  --skeleton-base: #e7e2dc;
+  --skeleton-shine: #f3efe9;
+
+  --rich-text-text: #27221e;
+  --rich-text-muted: #6f665e;
+  --rich-text-blue: #0f766e;
+  --rich-text-red: #b91c1c;
+  --rich-text-yellow: #856000;
+  --rich-text-green: #146c43;
+}
+
+/* Enterprise Palette 4: Deep Plum × Violet (深墨薰紫) */
+:root[data-theme='plum'] {
+  color-scheme: light;
+  --bg: #f7f7fa;
+  --paper: #ffffff;
+  --side: #f8f7fc;
+  --surface-subtle: #f8f7fc;
+  --hover: #f1effa;
+  --row-hover: #faf9ff;
+  --line: #e5e7eb;
+  --line-strong: #d1d5db;
+
+  --fg: #1e1b2e;
+  --fg-secondary: #3b3556;
+  --muted: #64607a;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-fg: #ffffff;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+
+  --brand: #7c3aed;
+  --brand-fg: #ffffff;
+  --brand-text: #6d28d9;
+  --brand-soft: #f5f3ff;
+
+  --shell-bg: #1e1b2e;
+  --shell-border: #2e2a45;
+  --shell-fg: #f8fafc;
+  --shell-muted: #b8b3d1;
+  --shell-group: #7d779e;
+  --shell-hover: #2d2944;
+  --shell-control-bg: #161322;
+  --shell-control-border: #403a5e;
+
+  --tone-success-bg: #ecfdf5;
+  --tone-success-fg: #047857;
+  --tone-success-dot: #10b981;
+  --tone-info-bg: #eff6ff;
+  --tone-info-fg: #1d4ed8;
+  --tone-info-dot: #3b82f6;
+  --tone-review-bg: #f5f3ff;
+  --tone-review-fg: #6d28d9;
+  --tone-review-dot: #8b5cf6;
+  --tone-warning-bg: #fffbeb;
+  --tone-warning-fg: #b45309;
+  --tone-warning-dot: #f59e0b;
+  --tone-danger-bg: #fef2f2;
+  --tone-danger-fg: #b91c1c;
+  --tone-danger-dot: #ef4444;
+  --tone-neutral-bg: #f1f5f9;
+  --tone-neutral-fg: #475569;
+  --tone-neutral-dot: #94a3b8;
+
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-border: #fecaca;
+  --warning-border: #f59e0b;
+
+  --shadow-xs: 0 1px 2px rgba(30, 27, 46, 0.04);
+  --shadow-sm: 0 2px 6px rgba(30, 27, 46, 0.06);
+  --shadow-md: 0 10px 28px rgba(30, 27, 46, 0.12);
+  --shadow-drawer: -12px 0 36px rgba(30, 27, 46, 0.16);
+  --backdrop: rgba(30, 27, 46, 0.48);
+  --skeleton-base: #e5e7eb;
+  --skeleton-shine: #f3f4f6;
+
+  --rich-text-text: #1e1b2e;
+  --rich-text-muted: #64607a;
+  --rich-text-blue: #2563eb;
+  --rich-text-red: #b91c1c;
+  --rich-text-yellow: #856000;
+  --rich-text-green: #146c43;
+}
+
+/* Enterprise Palette 5: Deep Forest × Teal (深林松石) */
+:root[data-theme='forest'] {
+  color-scheme: light;
+  --bg: #f4f7f6;
+  --paper: #ffffff;
+  --side: #f6faf8;
+  --surface-subtle: #f6faf8;
+  --hover: #eaf1ef;
+  --row-hover: #f7fbfa;
+  --line: #dce5e2;
+  --line-strong: #bfd0ca;
+
+  --fg: #162420;
+  --fg-secondary: #2d423b;
+  --muted: #5b6e68;
+
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-fg: #ffffff;
+  --accent-soft: #f0f9ff;
+  --accent-border: #bae6fd;
+
+  --brand: #2dd4bf;
+  --brand-fg: #0f172a;
+  --brand-text: #0f766e;
+  --brand-soft: #f0fdfa;
+
+  --shell-bg: #182622;
+  --shell-border: #253b34;
+  --shell-fg: #f0fdfa;
+  --shell-muted: #a7c4bc;
+  --shell-group: #6d8f85;
+  --shell-hover: #233832;
+  --shell-control-bg: #111d1a;
+  --shell-control-border: #324d45;
+
+  --tone-success-bg: #ecfdf5;
+  --tone-success-fg: #047857;
+  --tone-success-dot: #10b981;
+  --tone-info-bg: #f0f9ff;
+  --tone-info-fg: #0369a1;
+  --tone-info-dot: #0ea5e9;
+  --tone-review-bg: #f5f3ff;
+  --tone-review-fg: #6d28d9;
+  --tone-review-dot: #8b5cf6;
+  --tone-warning-bg: #fffbeb;
+  --tone-warning-fg: #b45309;
+  --tone-warning-dot: #f59e0b;
+  --tone-danger-bg: #fef2f2;
+  --tone-danger-fg: #b91c1c;
+  --tone-danger-dot: #ef4444;
+  --tone-neutral-bg: #edf2f0;
+  --tone-neutral-fg: #445952;
+  --tone-neutral-dot: #879e96;
+
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+  --danger-border: #fecaca;
+  --warning-border: #f59e0b;
+
+  --shadow-xs: 0 1px 2px rgba(22, 36, 32, 0.04);
+  --shadow-sm: 0 2px 6px rgba(22, 36, 32, 0.06);
+  --shadow-md: 0 10px 28px rgba(22, 36, 32, 0.12);
+  --shadow-drawer: -12px 0 36px rgba(22, 36, 32, 0.16);
+  --backdrop: rgba(22, 36, 32, 0.48);
+  --skeleton-base: #dce5e2;
+  --skeleton-shine: #edf2f0;
+
+  --rich-text-text: #162420;
+  --rich-text-muted: #5b6e68;
+  --rich-text-blue: #0369a1;
+  --rich-text-red: #b91c1c;
+  --rich-text-yellow: #856000;
+  --rich-text-green: #146c43;
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --page-gutter: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --page-gutter: 16px;
+  }
+}

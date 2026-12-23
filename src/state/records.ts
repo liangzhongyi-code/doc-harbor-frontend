@@ -1,0 +1,24 @@
+export interface Field {key:string;label:string;type?:'text'|'textarea'|'person'|'project'|'date'|'datetime-local'|'select'|'checkbox'|'password';required?:boolean;options?:string[]}
+export const labels:Record<string,string>={reports:'日常回報',environments:'專案環境',credentials:'開發／測試帳密',duties:'值班安排',delegations:'請假代理',issues:'問題處理'};
+export const fields:Record<string,Field[]>={
+reports:[{key:'personId',label:'回報人員',type:'person',required:true},{key:'date',label:'日期（台北時間）',type:'date',required:true},{key:'completed',label:'今日完成',type:'textarea'},{key:'nextPlan',label:'明日預計',type:'textarea'}],
+environments:[{key:'projectId',label:'所屬專案',type:'project',required:true},{key:'name',label:'環境名稱',required:true},{key:'url',label:'入口網址（不得含帳密）'},{key:'purpose',label:'用途',type:'textarea'},{key:'ownerPersonId',label:'維護人',type:'person'},{key:'credentialIds',label:'公用帳號（可複選）'}],
+credentials:[{key:'projectId',label:'所屬專案',type:'project',required:true},{key:'name',label:'帳號名稱',required:true},{key:'environmentId',label:'環境（選填）'},{key:'purpose',label:'用途',type:'textarea'},{key:'ownerPersonId',label:'維護人',type:'person'},{key:'loginUrl',label:'登入網址'},{key:'account',label:'帳號',type:'password'},{key:'password',label:'密碼',type:'password'},{key:'notes',label:'備註',type:'textarea'}],
+duties:[{key:'personId',label:'值班人員',type:'person',required:true},{key:'projectId',label:'專案（空白為全站）',type:'project'},{key:'startAt',label:'開始（台北時間）',type:'datetime-local',required:true},{key:'endAt',label:'結束（不包含）',type:'datetime-local',required:true},{key:'scope',label:'值班範圍',required:true}],
+delegations:[{key:'personId',label:'原負責人',type:'person',required:true},{key:'delegatePersonId',label:'代理人',type:'person',required:true},{key:'projectId',label:'專案（空白為全站）',type:'project'},{key:'startAt',label:'開始（台北時間）',type:'datetime-local',required:true},{key:'endAt',label:'結束（不包含）',type:'datetime-local',required:true},{key:'scope',label:'代理範圍',required:true},{key:'status',label:'代理確認（自選人員未驗證）',type:'select',options:['pending','accepted','rejected']}],
+issues:[{key:'projectId',label:'專案（空白為本站）',type:'project'},{key:'title',label:'問題標題',required:true},{key:'description',label:'問題說明',type:'textarea',required:true},{key:'occurredAt',label:'發生時間（台北時間）',type:'datetime-local'},{key:'steps',label:'重現步驟',type:'textarea'},{key:'expected',label:'預期結果',type:'textarea'},{key:'actual',label:'實際結果',type:'textarea'},{key:'priority',label:'嚴重度',type:'select',options:['low','normal','high','urgent']},{key:'status',label:'處理狀態',type:'select',options:['open','in_progress','verification','closed']},{key:'assigneeId',label:'承辦人',type:'person'}]
+};
+export const stateLabels:Record<string,string>={review:'待驗收',verification:'待驗證',draft:'草稿',submitted:'已提交',open:'待處理',available:'待領取',in_progress:'處理中',in_review:'待驗收',pending_review:'待驗收',completed:'已完成',done:'已完成',cancelled:'已取消',accepted:'已接受',rejected:'已拒絕',pending:'待確認',triaged:'已分流',pending_verification:'待驗證',closed:'已關閉',low:'低',normal:'一般',high:'高',urgent:'緊急'};
+export function statusTone(value?:string|null):string{
+ switch(value){
+  case 'published':case 'done':case 'completed':case 'accepted':case 'submitted':case 'closed':return 'tone-success';
+  case 'in_progress':case 'triaged':case 'normal':return 'tone-info';
+  case 'verification':case 'review':case 'in_review':case 'pending_review':case 'pending_verification':return 'tone-review';
+  case 'open':case 'draft':case 'pending':case 'available':case 'high':return 'tone-warning';
+  case 'rejected':case 'cancelled':case 'urgent':return 'tone-danger';
+  case 'low':return 'tone-neutral';
+  default:return '';
+ }
+}
+export function taipeiDate(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(now)}
+export function payloadFor(kind:string,form:Record<string,any>){const result:Record<string,any>={};for(const f of fields[kind]||[]){const value=form[f.key];if(['projectIds','credentialIds'].includes(f.key))result[f.key]=typeof value==='string'?value.split(',').map(s=>s.trim()).filter(Boolean):value||[];else if(f.type==='datetime-local')result[f.key]=value?new Date(value+':00+08:00').toISOString():null;else if(f.type==='checkbox')result[f.key]=!!value;else result[f.key]=kind==='credentials'&&['account','password','notes'].includes(f.key)?value:value===''?null:value}return result}

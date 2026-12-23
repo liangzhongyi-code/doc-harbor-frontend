@@ -1,0 +1,119 @@
+type Row = Record<string, any>;
+const kinds = ['reports', 'environments', 'credentials', 'duties', 'delegations', 'issues'];
+const singular: Record<string, string> = {reports:'report', environments:'environment', credentials:'credential', duties:'duty', delegations:'delegation', issues:'issue'};
+const active = (row: Row) => !row.deleted && !row.deletedAt;
+const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
+export function seedRecords(ctx: any): Row[] {
+  const [first, second] = ctx.projects;
+  const [kiritani, kazuto] = ctx.people;
+  const stamp = ctx.now();
+  const day = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date(stamp));
+  const start = new Date(new Date(stamp).getTime()-3600000).toISOString();
+  const end = new Date(new Date(stamp).getTime()+7*86400000).toISOString();
+  const row = (kind: string, projectId: string|null, fields: Row) => ({id:ctx.id(), revision:1, kind, projectId, ownerProjectId:projectId, createdAt:stamp, updatedAt:stamp, state:'active', ...fields});
+  const environment = row('environments', first.id, {name:'DEV 開發環境', url:'https://dev.example.invalid', purpose:'日常整合與功能確認；此網址為示範資料。', ownerPersonId:kiritani.id, credentialIds:[]});
+  const qa = row('environments', first.id, {name:'QA 測試環境', url:'https://qa.example.invalid', purpose:'需求驗收與問題重現；此網址為示範資料。', ownerPersonId:kazuto.id, credentialIds:[]});
+  const orderEnvironment = row('environments', second.id, {name:'訂單 QA 環境', url:'https://orders.example.invalid', purpose:'訂單流程及付款狀態驗證。', ownerPersonId:kiritani.id, credentialIds:[]});
+  const credential = row('credentials', first.id, {name:'QA 公用測試帳號', purpose:'僅供互動示範，不含真實帳密。', ownerPersonId:kazuto.id, environmentId:qa.id, account:'demo_tester', password:'demo-only-123', notes:'示範帳密', active:true, loginUrl:'https://qa.example.invalid'});
+  const orderCredential = row('credentials', second.id, {name:'訂單測試帳號', purpose:'訂單專案的假資料帳號。', ownerPersonId:kiritani.id, environmentId:orderEnvironment.id, account:'orders_demo', password:'orders-demo-only', notes:'示範帳密', active:true, loginUrl:'https://orders.example.invalid'});
+  qa.credentialIds = [credential.id];
+  orderEnvironment.credentialIds = [orderCredential.id];
+  return [
+    environment, qa, orderEnvironment, credential, orderCredential,
+    row('reports', null, {personId:kiritani.id, date:day, completed:'確認一般文件與需求分區，整理環境資訊。', nextPlan:'補齊 API 驗收資料，確認手機版操作。'}),
+    row('reports', null, {personId:kazuto.id, date:day, completed:'整理 API 成功及失敗回應，核對付款狀態。', nextPlan:'與團隊確認驗收條件。'}),
+    row('duties', null, {personId:kazuto.id, startAt:start, endAt:end, scope:'內網服務與測試環境'}),
+    row('duties', second.id, {personId:kiritani.id, startAt:start, endAt:end, scope:'訂單服務'}),
+    row('delegations', null, {personId:kazuto.id, delegatePersonId:kiritani.id, startAt:start, endAt:end, scope:'內網服務與測試環境', status:'accepted'}),
+    row('issues', first.id, {title:'文件表格在窄螢幕顯示不完整', description:'測試文件含多欄表格時，需確認手機可橫向捲動閱讀。', steps:'開啟一般文件，切換手機尺寸。', expected:'表格可在內容區域捲動。', actual:'部分欄位不容易看見。', status:'in_progress', priority:'normal', assigneeId:kiritani.id, attachmentIds:[]}),
+    row('issues', null, {title:'測試服務健康檢查逾時（模擬）', description:'SignalHarbor 告警摘要示意，未連線監控服務，也不會發送 Element 通知。', status:'open', priority:'urgent', assigneeId:null, sourceInstanceId:ctx.id(), syncStatus:'示範資料', attachmentIds:[]}),
+    row('issues', second.id, {title:'金流回調重試未記錄冪等鍵', description:'Webhook 重送時應依 idempotency-key 去重，避免重複入帳通知。', steps:'於測試環境重送相同 callback payload。', expected:'回傳 200 且僅寫入一筆帳務事件。', actual:'出現兩筆重複通知紀錄。', status:'verification', priority:'high', assigneeId:kazuto.id, attachmentIds:[]}),
+    row('issues', first.id, {title:'舊版備份匯入時附圖檔名編碼異常', description:'含中文檔名的附圖在匯入後應維持原始 UTF-8 名稱顯示。', status:'closed', priority:'low', assigneeId:kiritani.id, attachmentIds:[]}),
+  ];
+}
+
+export async function handleRecords(ctx: any): Promise<Response|undefined> {
+  const {path, method, body, params, headers, store, id, now, ok, fail, page} = ctx;
+  const records: Row[] = store.records;
+  const history: Row[] = store.history ||= [];
+  if (/^\/(?:tasks|task-comments)(?:\/|$)/.test(path)||path==='/reports/preview'||/^\/reports\/[^/]+\/merge$/.test(path)) return fail('此功能已移除。',404);
+  if (['POST','PATCH'].includes(method)&&((path.startsWith('/reports')&&['taskIds','mergedEventIds'].some(key=>Object.prototype.hasOwnProperty.call(body||{},key)))||(path.startsWith('/issues')&&Object.prototype.hasOwnProperty.call(body||{},'taskId')))) return fail('不支援已移除的任務關聯欄位。',422);
+  const actor = () => headers.get('X-Actor-Person-Id') || null;
+  const person = (value: string) => store.people.find((p: Row) => p.id === value && p.active !== false);
+  const projectId = (row: Row) => row.projectId || row.ownerProjectId || null;
+  const requireRow = (kind: string, value: string) => {
+    const row = records.find(r=>r.kind===kind && r.id===value && active(r));
+    if (!row) fail('這筆示範資料已回收或不存在。',404);
+    return row;
+  };
+  const writable = (row: Row, checkRevision = true) => {
+    const project = store.projects.find((p: Row)=>p.id===projectId(row));
+    if (project && (project.archivedAt || project.state==='archived')) fail('專案已歸檔，請先取消歸檔。',409);
+    if (checkRevision && body?.revision !== undefined && body.revision !== row.revision) fail('資料已被修改，請重新載入後再操作。',409,row.kind==='reports'?'REVISION_CONFLICT':'PREVIEW_VALIDATION');
+  };
+  const publicRow = (row: Row) => {
+    const output = copy(row);
+    if (row.kind==='credentials') {delete output.account;delete output.password;delete output.notes;}
+    delete output.taskId;delete output.taskIds;delete output.mergedEventIds;
+    return output;
+  };
+  const event = (row: Row, action: string) => {
+    history.push({id:id(),recordId:row.id,kind:row.kind,action,actorPersonId:actor(),createdAt:now(),snapshot:publicRow(row)});
+  };
+  const changed = (row: Row, action: string) => {row.revision++;row.updatedAt=now();event(row,action);return publicRow(row);};
+  const validate = (kind: string, row: Row, previous?: Row) => {
+    if (['environments','credentials'].includes(kind) && !store.projects.some((p: Row)=>p.id===projectId(row)&&active(p))) fail('請選擇有效的所屬專案。');
+    if (kind==='issues' && !String(row.title||'').trim()) fail('請填寫標題。');
+    if (['environments','credentials'].includes(kind) && !String(row.name||'').trim()) fail('請填寫名稱。');
+    if (kind==='reports' && (!person(row.personId)||!row.date)) fail('請選擇有效回報人員與日期。');
+    if (kind==='reports' && records.some(r=>r.kind==='reports'&&active(r)&&r.id!==row.id&&r.personId===row.personId&&r.date===row.date)) fail('此人員當天已有日報，請編輯原有紀錄。',409);
+    if (['duties','delegations'].includes(kind)) {
+      if (!person(row.personId)||!row.startAt||!row.endAt||!String(row.scope||'').trim()) fail('請填寫人員、值班／代理期間與範圍。');
+      if (!(new Date(row.endAt).getTime()>new Date(row.startAt).getTime())) fail('結束時間必須晚於開始時間。');
+      if (kind==='delegations' && (!person(row.delegatePersonId)||row.personId===row.delegatePersonId)) fail('請選擇與原負責人不同的有效代理人。');
+    }
+  };
+  if (path==='/contacts' && method==='GET') {
+    const instant = new Date(now()).getTime();
+    const requestedProject=params.get('projectId'), scope=params.get('scope')||'';
+    const rows=records.filter(r=>active(r)&&['duties','delegations'].includes(r.kind)&&(!requestedProject||!projectId(r)||projectId(r)===requestedProject)&&(!scope||r.scope.includes(scope))&&new Date(r.startAt).getTime()<=instant&&new Date(r.endAt).getTime()>instant&&(r.kind!=='delegations'||r.status==='accepted'));
+    return ok({at:now(),items:rows.map(r=>{const delegation=records.find(d=>active(d)&&d.kind==='delegations'&&d.status==='accepted'&&d.personId===r.personId&&d.scope===r.scope&&(!projectId(d)||projectId(d)===projectId(r))&&new Date(d.startAt).getTime()<=instant&&new Date(d.endAt).getTime()>instant);const contact=r.kind==='delegations'?r.delegatePersonId:delegation?.delegatePersonId||r.personId;return {...publicRow(r),sourceKind:r.kind==='duties'?'duty':'delegation',contactPersonId:person(contact)?contact:null,needsReassignment:!person(contact)};})});
+  }
+  const match=path.match(/^\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?$/);
+  if (!match || !kinds.includes(match[1])) return undefined;
+  const [,kind,key,action]=match;
+  if (!key) {
+    if (method==='GET') {
+      let rows=records.filter(r=>r.kind===kind&&active(r));
+      for (const field of ['projectId','status','personId','assigneeId','date']) {const value=params.get(field);if(value)rows=rows.filter(r=>(field==='projectId'?projectId(r):r[field])===value);}
+      const query=(params.get('search')||params.get('q')||'').trim().toLocaleLowerCase();
+      if(query)rows=rows.filter(r=>[r.title,r.name,r.description,r.purpose,r.completed,r.scope].some(v=>String(v||'').toLocaleLowerCase().includes(query)));
+      return ok(page(rows.map(publicRow)));
+    }
+    if (method==='POST') {
+      const stamp=now();const row: Row={id:id(),revision:1,createdAt:stamp,updatedAt:stamp,state:'active',...copy(body),kind,ownerProjectId:body.projectId||null,projectId:body.projectId||null};
+      if(kind==='reports')row.status=body.status||'draft';
+      if(kind==='credentials')row.active=true;
+      if(kind==='delegations')row.status=body.status||'pending';
+      if(kind==='issues')row.status=body.status||'open';
+      validate(kind,row);writable(row);records.unshift(row);event(row,'建立');return ok(publicRow(row),201);
+    }
+    return fail('此示範操作不支援。',405);
+  }
+  const row=requireRow(kind,key);
+  if(kind==='delegations'&&row.leaveId&&['PATCH','DELETE'].includes(method))return fail('這筆代理由假單連動，請至請假單修改或取消。',409);
+  if(action==='history'&&method==='GET')return ok(page(history.filter(h=>h.recordId===key).slice().reverse()));
+  if(kind==='credentials'&&action==='reveal'&&method==='POST') {
+    if(row.active===false)return fail('帳密目前停用，請先核對並啟用。',409);
+    return ok({account:row.account||'demo_tester',password:row.password||'demo-only-123',notes:row.notes||'',demo:true,expiresIn:60});
+  }
+  if(kind==='credentials'&&action==='enable'&&method==='POST') {writable(row);if(!body.confirm)return fail('請先確認重新啟用。');row.active=true;return ok(changed(row,'重新啟用'));}
+  if(action)return fail('此示範操作不支援。',405);
+  if(method==='GET')return ok(publicRow(row));
+  if(method==='PATCH') {
+    writable(row);const candidate={...copy(row),...copy(body),id:row.id,kind:row.kind,projectId:row.projectId,ownerProjectId:row.ownerProjectId,revision:row.revision};validate(kind,candidate,row);Object.assign(row,candidate);return ok(changed(row,'編輯'));
+  }
+  if(method==='DELETE') {writable(row);ctx.trash(row,singular[kind],projectId(row));row.deleted=true;event(row,'移至回收桶');return ok(null,204);}
+  return fail('此示範操作不支援。',405);
+}

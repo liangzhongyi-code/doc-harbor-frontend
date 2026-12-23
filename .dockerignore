@@ -1,0 +1,14 @@
+.git
+.idea
+node_modules
+.npm-cache
+dist
+coverage
+test-results
+playwright-report
+work
+e2e
+tests
+scripts
+.env
+.env.*

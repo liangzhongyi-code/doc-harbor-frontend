@@ -1,0 +1,208 @@
+/* ==========================================================================
+ * Layer 3: Project Workspace & API Workbench Layout
+ * ========================================================================== */
+
+.project-head {
+  padding: var(--space-5) var(--page-gutter) 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.project-head .tabs {
+  border-bottom: 0;
+}
+
+.project-title {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.project-title > h1 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-title select {
+  width: 220px;
+  flex: 0 1 240px;
+  max-width: 100%;
+  margin: 0;
+}
+
+.work-area {
+  padding: var(--space-5) var(--page-gutter) var(--space-8);
+  min-width: 0;
+}
+
+.api-frame {
+  width: 100%;
+  height: calc(100vh - 300px);
+  min-height: 550px;
+  border: 1px solid var(--line);
+  background: var(--frame-bg);
+  border-radius: var(--radius-sm);
+}
+
+.api-expanded {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: var(--z-expanded);
+  padding: 18px;
+  overflow: auto;
+}
+
+.api-expanded .api-frame {
+  height: calc(100vh - 120px);
+}
+
+.tabs-hint {
+  font-size: 11px;
+  margin: 8px 0 0;
+}
+
+.settings-stack {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 780px;
+}
+
+.settings-form {
+  margin-top: var(--space-3);
+}
+
+/* ---- Native API Workspace Controls ---- */
+.workspace-toolbar {
+  align-items: flex-end;
+  margin-bottom: 10px;
+}
+
+.workspace-toolbar > label {
+  width: min(340px, 100%);
+  margin: 0;
+}
+
+.workspace-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.workspace-toolbar .workspace-controls {
+  margin-left: auto;
+}
+
+.workspace-caption {
+  font-size: var(--text-xs);
+  margin-bottom: 16px;
+}
+
+.workspace-help {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.workspace-help summary,
+.workspace-advanced summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+
+.workspace-help > div {
+  padding: 10px 0;
+}
+
+.workspace-help p:last-child {
+  margin-bottom: 0;
+}
+
+.workspace-project {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.api-native-frame {
+  height: calc(100dvh - 250px);
+  min-height: 700px;
+}
+
+.api-expanded .api-native-frame {
+  height: calc(100dvh - 130px);
+  min-height: 500px;
+}
+
+.workspace-advanced {
+  margin: 14px 0;
+}
+
+.workspace-advanced p {
+  margin: 8px 0;
+}
+
+.workspace-entry {
+  margin-bottom: 16px;
+}
+
+.workspace-entry .detail-grid {
+  margin-bottom: 12px;
+}
+
+.workspace-entry .detail-grid label {
+  margin-bottom: 0;
+}
+
+.entry-options {
+  margin: 0;
+  gap: 20px;
+}
+
+.entry-options label {
+  margin: 0;
+}
+
+.entry-options input[type='radio'] {
+  width: auto;
+  display: inline;
+  margin: 0;
+}
+
+.entry-options button {
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .project-title select {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
+  .api-native-frame {
+    min-height: 600px;
+  }
+
+  .workspace-toolbar .workspace-controls {
+    margin-left: 0;
+  }
+
+  .workspace-toolbar > label,
+  .workspace-controls,
+  .workspace-controls > .badge {
+    width: 100%;
+  }
+
+  .entry-options {
+    gap: 12px;
+  }
+
+  .entry-options button {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,18 @@
+name: doc-harbor-frontend
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://host.docker.internal:8088}
+      APIFLOW_FRAME_SOURCES: ${APIFLOW_FRAME_SOURCES:-}
+      MAX_REQUEST_BODY_SIZE: ${MAX_REQUEST_BODY_SIZE:-65m}
+      NGINX_ENVSUBST_FILTER: ^(APIFLOW_FRAME_SOURCES|MAX_REQUEST_BODY_SIZE|BACKEND_UPSTREAM)$
+    volumes:
+      - ./deploy/nginx-allowlist.conf:/etc/nginx/harbor-allowlist.conf:ro
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-5180}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

@@ -1,0 +1,3 @@
+function convert(value:any,display:boolean):any{const copy=JSON.parse(JSON.stringify(value?.document||value));function visit(node:any){if(node.type==='image'){const src=String(node.attrs?.src||'');const id=node.attrs?.attachmentId||(/^attachment:([a-zA-Z0-9_-]+)$/.exec(src)?.[1])||(/^\/api\/attachments\/([a-zA-Z0-9_-]+)\/content$/.exec(src)?.[1]);if(!id||!/^[a-zA-Z0-9_-]+$/.test(id))throw new Error('圖片必須先上傳至專案附件。');node.attrs={...node.attrs,attachmentId:id,src:display?'/api/attachments/'+id+'/content':'attachment:'+id}}node.content?.forEach(visit)}visit(copy);return copy}
+export function editorForDisplay(value:any):any{return convert(value,true)}
+export function editorForSave(value:any):any{return convert(value,false)}

@@ -1,0 +1,7 @@
+import {beforeEach,afterEach,describe,it,expect,vi} from 'vitest';import {api,request,selectActor,ApiError} from '../src/api/client';
+describe('正式 API 請求',()=>{beforeEach(()=>vi.stubGlobal('fetch',vi.fn()));afterEach(()=>vi.unstubAllGlobals());
+it('先取 CSRF，再以相同冪等鍵重送寫入且標註未驗證操作人',async()=>{vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({csrfToken:'test-csrf',config:{}}))).mockResolvedValue(new Response(JSON.stringify({id:'saved'})));await api.me();selectActor('person1');await request('/projects',{method:'POST',body:{name:'test'},key:'stable'});const call=vi.mocked(fetch).mock.calls[1];expect(call[0]).toBe('/api/projects');expect(call[1]?.headers).toMatchObject({'X-CSRF-Token':'test-csrf','Idempotency-Key':'stable','X-Actor-Person-Id':'person1'});expect(call[1]?.credentials).toBe('same-origin')});
+it('409 保留伺服器錯誤，不回傳假成功',async()=>{vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({error:{code:'CONFLICT',message:'版本已更新'}}),{status:409}));await expect(api.publish('v1','old',false,'k')).rejects.toMatchObject({status:409,code:'CONFLICT',message:'版本已更新'})});
+it('網路失敗明確未完成',async()=>{vi.mocked(fetch).mockRejectedValue(new TypeError('network'));await expect(api.projects()).rejects.toBeInstanceOf(ApiError)});
+it('multipart 不手動覆寫 boundary',async()=>{vi.mocked(fetch).mockResolvedValue(new Response('{}'));const form=new FormData();form.set('file',new File(['x'],'a.txt'));await api.upload('p',null,form,'key');expect((vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string,string>)['Content-Type']).toBeUndefined()});
+});
