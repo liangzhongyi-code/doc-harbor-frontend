@@ -178,7 +178,7 @@ async function create() {
     <Pagination :page="page" :total="total" :loading="loading" unit="個專案" @change="page = $event" />
   </section>
 
-  <Modal :open="open" title="建立專案" variant="drawer" :busy="busy" @close="open = false">
+  <Modal :open="open" title="建立專案" :busy="busy" @close="open = false">
     <form id="project-create" @submit.prevent="create">
       <label>專案名稱<input v-model="name" required maxlength="160" autofocus /></label>
       <label>說明<textarea v-model="description" rows="4" maxlength="4000" /></label>

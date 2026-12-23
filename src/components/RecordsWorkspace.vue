@@ -972,11 +972,10 @@ function useLatestRevision() {
     <Pagination :page="dayPage" :total="dayTotal" :loading="dayLoading" @change="dayPage = $event" />
   </Modal>
 
-  <!-- Create / Edit Right Drawer -->
+  <!-- Create / Edit Modal -->
   <Modal
     :open="open"
     :title="(selected ? '編輯' : '新增') + title"
-    variant="drawer"
     wide
     :busy="busy || attachmentBusy"
     @close="close"

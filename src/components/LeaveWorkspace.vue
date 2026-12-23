@@ -389,7 +389,7 @@ watch(
     <Pagination :page="page" :total="total" :loading="loading" @change="page = $event" />
   </section>
 
-  <Modal :open="open" :title="selected ? '編輯請假單' : '新增請假單'" variant="drawer" wide :busy="busy" @close="close">
+  <Modal :open="open" :title="selected ? '編輯請假單' : '新增請假單'" wide :busy="busy" @close="close">
     <form v-if="open" id="leave-form" @submit.prevent="save">
       <div class="detail-grid">
         <label>
