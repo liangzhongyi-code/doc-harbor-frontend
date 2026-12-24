@@ -12,15 +12,16 @@ export function seedRecords(ctx: any): Row[] {
   const start = new Date(new Date(stamp).getTime()-3600000).toISOString();
   const end = new Date(new Date(stamp).getTime()+7*86400000).toISOString();
   const row = (kind: string, projectId: string|null, fields: Row) => ({id:ctx.id(), revision:1, kind, projectId, ownerProjectId:projectId, createdAt:stamp, updatedAt:stamp, state:'active', ...fields});
-  const environment = row('environments', first.id, {name:'DEV 開發環境', url:'https://dev.example.invalid', purpose:'日常整合與功能確認；此網址為示範資料。', ownerPersonId:kiritani.id, credentialIds:[]});
-  const qa = row('environments', first.id, {name:'QA 測試環境', url:'https://qa.example.invalid', purpose:'需求驗收與問題重現；此網址為示範資料。', ownerPersonId:kazuto.id, credentialIds:[]});
-  const orderEnvironment = row('environments', second.id, {name:'訂單 QA 環境', url:'https://orders.example.invalid', purpose:'訂單流程及付款狀態驗證。', ownerPersonId:kiritani.id, credentialIds:[]});
-  const credential = row('credentials', first.id, {name:'QA 公用測試帳號', purpose:'僅供互動示範，不含真實帳密。', ownerPersonId:kazuto.id, environmentId:qa.id, account:'demo_tester', password:'demo-only-123', notes:'示範帳密', active:true, loginUrl:'https://qa.example.invalid'});
-  const orderCredential = row('credentials', second.id, {name:'訂單測試帳號', purpose:'訂單專案的假資料帳號。', ownerPersonId:kiritani.id, environmentId:orderEnvironment.id, account:'orders_demo', password:'orders-demo-only', notes:'示範帳密', active:true, loginUrl:'https://orders.example.invalid'});
-  qa.credentialIds = [credential.id];
-  orderEnvironment.credentialIds = [orderCredential.id];
+  const environment = row('environments', first.id, {name:'DEV 開發環境', url:'https://dev.example.invalid'});
+  const qa = row('environments', first.id, {name:'QA 測試環境', url:'https://qa.example.invalid'});
+  const orderEnvironment = row('environments', second.id, {name:'訂單 QA 環境', url:'https://orders.example.invalid'});
+  const devAdmin = row('credentials', first.id, {name:'DEV 管理員帳號', role:'系統管理員', environmentId:environment.id, account:'dev_admin', password:'dev-admin-demo', notes:'示範帳密', active:true, loginUrl:'https://dev.example.invalid'});
+  const qaAdmin = row('credentials', first.id, {name:'QA 管理員帳號', role:'系統管理員', environmentId:qa.id, account:'qa_admin', password:'qa-admin-123', notes:'示範帳密', active:true, loginUrl:'https://qa.example.invalid'});
+  const qaReviewer = row('credentials', first.id, {name:'QA 審核測試帳號', role:'審核人員', environmentId:qa.id, account:'qa_reviewer', password:'qa-review-456', notes:'示範帳密', active:true, loginUrl:'https://qa.example.invalid'});
+  const orderAdmin = row('credentials', second.id, {name:'訂單後台管理員', role:'系統管理員', environmentId:orderEnvironment.id, account:'orders_admin', password:'orders-admin-demo', notes:'示範帳密', active:true, loginUrl:'https://orders.example.invalid'});
+  const orderOperator = row('credentials', second.id, {name:'訂單一般測試員', role:'一般操作員', environmentId:orderEnvironment.id, account:'orders_staff', password:'orders-staff-demo', notes:'示範帳密', active:true, loginUrl:'https://orders.example.invalid'});
   return [
-    environment, qa, orderEnvironment, credential, orderCredential,
+    environment, qa, orderEnvironment, devAdmin, qaAdmin, qaReviewer, orderAdmin, orderOperator,
     row('reports', null, {personId:kiritani.id, date:day, completed:'確認一般文件與需求分區，整理環境資訊。', nextPlan:'補齊 API 驗收資料，確認手機版操作。'}),
     row('reports', null, {personId:kazuto.id, date:day, completed:'整理 API 成功及失敗回應，核對付款狀態。', nextPlan:'與團隊確認驗收條件。'}),
     row('duties', null, {personId:kazuto.id, startAt:start, endAt:end, scope:'內網服務與測試環境'}),
@@ -86,9 +87,12 @@ export async function handleRecords(ctx: any): Promise<Response|undefined> {
   if (!key) {
     if (method==='GET') {
       let rows=records.filter(r=>r.kind===kind&&active(r));
-      for (const field of ['projectId','status','personId','assigneeId','date']) {const value=params.get(field);if(value)rows=rows.filter(r=>(field==='projectId'?projectId(r):r[field])===value);}
+      for (const field of ['projectId','environmentId','status','personId','assigneeId','date']) {const value=params.get(field);if(value)rows=rows.filter(r=>(field==='projectId'?projectId(r):r[field])===value);}
       const query=(params.get('search')||params.get('q')||'').trim().toLocaleLowerCase();
-      if(query)rows=rows.filter(r=>[r.title,r.name,r.description,r.purpose,r.completed,r.scope].some(v=>String(v||'').toLocaleLowerCase().includes(query)));
+      if(query)rows=rows.filter(r=>{
+        const envName=r.environmentId?(records.find(e=>e.kind==='environments'&&active(e)&&e.id===r.environmentId)?.name||''):'';
+        return [r.title,r.name,r.role,r.loginUrl,r.url,envName,r.description,r.purpose,r.completed,r.scope].some(v=>String(v||'').toLocaleLowerCase().includes(query));
+      });
       return ok(page(rows.map(publicRow)));
     }
     if (method==='POST') {

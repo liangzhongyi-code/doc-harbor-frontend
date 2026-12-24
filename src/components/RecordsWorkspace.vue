@@ -7,7 +7,6 @@ import type { Entity, Project } from '../api/types';
 import { LatestRequest } from '../state/workspace';
 import { fields, labels, stateLabels, statusTone, taipeiDate, payloadFor } from '../state/records';
 import { useAppStore } from '../stores/app';
-import ScopedRelationPicker from './ScopedRelationPicker.vue';
 import CurrentContacts from './CurrentContacts.vue';
 import Modal from './Modal.vue';
 import ErrorBanner from './ErrorBanner.vue';
@@ -16,12 +15,16 @@ import Pagination from './Pagination.vue';
 const props = defineProps<{ kind: string; projectId?: string; archived?: boolean }>();
 const app = useAppStore();
 const activeKind = ref(props.kind);
+const modalKind = ref(props.kind);
+const lockedEnvironment = ref<Entity | null>(null);
 const items = ref<Entity[]>([]);
+const environments = ref<Entity[]>([]);
 const projects = ref<Project[]>([]);
 const page = ref(1);
 const total = ref(0);
 const q = ref('');
 const personFilter = ref('');
+const environmentFilter = ref('');
 const statusFilter = ref('');
 const priorityFilter = ref('');
 const latestRecord = ref<Entity | null>(null);
@@ -50,7 +53,13 @@ const attachmentIds = ref<string[]>([]);
 const attachmentBusy = ref(false);
 
 const title = computed(() => labels[activeKind.value] || activeKind.value);
-const schema = computed(() => fields[activeKind.value] || []);
+const modalTitle = computed(() => labels[modalKind.value] || modalKind.value);
+const modalSchema = computed(() => fields[modalKind.value] || []);
+
+const environmentName = (id?: string | null) => {
+  if (!id) return '';
+  return environments.value.find(env => env.id === id)?.name || id;
+};
 
 const personName = (id: string) => {
   const person = app.people.find(p => p.id === id);
@@ -105,14 +114,17 @@ const issueStats = computed(() => {
   };
 });
 
-const hasIssueFilters = computed(
-  () => activeKind.value === 'issues' && Boolean(q.value.trim() || statusFilter.value || priorityFilter.value),
-);
+const hasFilters = computed(() => {
+  if (activeKind.value === 'issues') return Boolean(q.value.trim() || statusFilter.value || priorityFilter.value);
+  if (activeKind.value === 'credentials') return Boolean(q.value.trim() || environmentFilter.value);
+  return false;
+});
 
-function resetIssueFilters() {
+function resetFilters() {
   q.value = '';
   statusFilter.value = '';
   priorityFilter.value = '';
+  environmentFilter.value = '';
   if (page.value !== 1) page.value = 1;
   else void load();
 }
@@ -196,25 +208,31 @@ watch(dayPage, () => {
   if (dayOpen.value) void loadDay();
 });
 
-watch(activeKind, () => {
+watch(activeKind, next => {
   dayOpen.value = false;
   dayRequests.cancel();
   dayItems.value = [];
   priorityFilter.value = '';
+  if (next !== 'credentials') environmentFilter.value = '';
 });
 
-const relationKinds: Record<string, 'credential' | 'environment'> = {
-  credentialIds: 'credential',
-  environmentId: 'environment',
-};
-
 function changeProject() {
-  for (const field of ['credentialIds', 'environmentId']) {
-    if (schema.value.some(item => item.key === field)) {
-      form.value[field] = field === 'credentialIds' ? [] : null;
-    }
+  if (modalSchema.value.some(item => item.key === 'environmentId')) {
+    form.value.environmentId = '';
+    void loadEnvironmentsForProject(form.value.projectId);
   }
   changed();
+}
+
+async function loadEnvironmentsForProject(targetProjectId?: string | null) {
+  if (!targetProjectId) {
+    environments.value = [];
+    return;
+  }
+  try {
+    const result = await api.list('/environments', { projectId: targetProjectId, pageSize: 100 });
+    if (alive) environments.value = result.items || [];
+  } catch {}
 }
 
 const filterStates: Record<string, string[]> = {
@@ -252,11 +270,16 @@ async function load() {
   error.value = '';
   clearSecret();
   try {
-    const [r, p] = await Promise.all([
+    const envPromise =
+      activeKind.value === 'credentials'
+        ? api.list('/environments', { projectId: props.projectId, pageSize: 100 }, t.signal).catch(() => ({ items: [] as Entity[] }))
+        : Promise.resolve(null);
+    const [r, p, envResult] = await Promise.all([
       api.list(
         activeKind.value === 'reports' ? '/reports/days' : '/' + activeKind.value,
         {
           projectId: props.projectId,
+          environmentId: activeKind.value === 'credentials' ? environmentFilter.value : undefined,
           page: page.value,
           pageSize: 25,
           search: activeKind.value === 'reports' ? reportSearch.value : q.value,
@@ -267,10 +290,16 @@ async function load() {
         t.signal,
       ),
       api.projects({ pageSize: 100 }, t.signal),
+      envPromise,
     ]);
     if (requests.accept(t)) {
       total.value = r.total;
       projects.value = p.items;
+      if (activeKind.value === 'environments') {
+        environments.value = r.items;
+      } else if (envResult) {
+        environments.value = envResult.items || [];
+      }
       if (activeKind.value === 'reports') {
         const last = Math.max(1, Math.ceil(r.total / 25));
         if (page.value > last) {
@@ -295,7 +324,7 @@ async function load() {
 }
 
 watch([activeKind, page], load, { immediate: true });
-watch([personFilter, statusFilter, dateFilter], () => {
+watch([personFilter, environmentFilter, statusFilter, dateFilter], () => {
   if (page.value !== 1) page.value = 1;
   else load();
 });
@@ -320,30 +349,41 @@ function changed() {
   key = operationKey();
 }
 
-function edit(record: Entity | null) {
-  if (record?.leaveId && activeKind.value === 'delegations') {
+function edit(record: Entity | null, targetKind = activeKind.value, targetEnvironment: Entity | null = null) {
+  if (record?.leaveId && targetKind === 'delegations') {
     error.value = '這筆代理由假單連動，請至請假單修改。';
     return;
   }
   if (!safeLeave()) return;
   formSession++;
+  modalKind.value = targetKind;
+  lockedEnvironment.value = targetEnvironment;
   selected.value = record;
+  const projectValue = props.projectId || targetEnvironment?.ownerProjectId || targetEnvironment?.projectId || record?.ownerProjectId || '';
   form.value = {
-    projectId: props.projectId || record?.ownerProjectId || '',
+    projectId: projectValue,
+    environmentId: targetEnvironment?.id || record?.environmentId || '',
+    role: record?.role || '',
+    loginUrl: targetEnvironment?.url || record?.loginUrl || '',
     personId: app.actorId || '',
     date: taipeiDate(),
     priority: 'normal',
     status:
-      activeKind.value === 'reports'
+      targetKind === 'reports'
         ? 'draft'
-        : activeKind.value === 'delegations'
+        : targetKind === 'delegations'
           ? 'pending'
-          : activeKind.value === 'issues'
+          : targetKind === 'issues'
             ? 'open'
             : undefined,
     ...record,
   };
-  for (const f of schema.value) {
+  if (targetEnvironment) {
+    form.value.projectId = projectValue;
+    form.value.environmentId = targetEnvironment.id;
+    form.value.loginUrl = targetEnvironment.url || '';
+  }
+  for (const f of fields[targetKind] || []) {
     if (['projectIds', 'credentialIds'].includes(f.key)) {
       form.value[f.key] = Array.isArray(form.value[f.key]) ? [...form.value[f.key]] : [];
     } else if (Array.isArray(form.value[f.key])) {
@@ -354,9 +394,10 @@ function edit(record: Entity | null) {
       form.value[f.key] = new Date(d.getTime() + 8 * 3600000).toISOString().slice(0, 16);
     }
   }
-  if (activeKind.value === 'credentials') {
+  if (targetKind === 'credentials') {
     form.value.account = '';
     form.value.password = '';
+    if (!targetEnvironment && projectValue) void loadEnvironmentsForProject(projectValue);
   }
   attachmentIds.value = record?.attachmentIds || [];
   dirty.value = false;
@@ -367,10 +408,22 @@ function edit(record: Entity | null) {
   key = operationKey();
 }
 
+function addCredentialForEnvironment(environment: Entity) {
+  edit(null, 'credentials', environment);
+}
+
+function viewEnvironmentCredentials(environment: Entity) {
+  environmentFilter.value = environment.id;
+  q.value = '';
+  activeKind.value = 'credentials';
+  page.value = 1;
+}
+
 function close() {
   if (safeLeave()) {
     formSession++;
     open.value = false;
+    lockedEnvironment.value = null;
     dirty.value = false;
     latestRecord.value = null;
     form.value = {};
@@ -381,33 +434,40 @@ async function save() {
   if (busy.value || attachmentBusy.value) return;
   const session = formSession;
   const sentKey = key;
+  const targetKind = modalKind.value;
+  const addedEnvName = lockedEnvironment.value?.name || '';
   busy.value = true;
   formError.value = '';
   conflict.value = false;
   try {
-    const payload = payloadFor(activeKind.value, form.value);
-    if (activeKind.value === 'issues') payload.attachmentIds = attachmentIds.value;
-    if (activeKind.value === 'credentials' && selected.value) {
+    const payload = payloadFor(targetKind, form.value);
+    if (targetKind === 'issues') payload.attachmentIds = attachmentIds.value;
+    if (targetKind === 'credentials' && selected.value) {
       if (!form.value.account) delete payload.account;
       if (!form.value.password) delete payload.password;
     }
     const saved = selected.value
-      ? await api.patch('/' + activeKind.value + '/' + selected.value.id, { ...payload, revision: selected.value.revision })
-      : await api.post('/' + activeKind.value, payload, sentKey);
+      ? await api.patch('/' + targetKind + '/' + selected.value.id, { ...payload, revision: selected.value.revision })
+      : await api.post('/' + targetKind, payload, sentKey);
     if (!alive || session !== formSession) return;
     selected.value = saved;
     dirty.value = key !== sentKey;
     if (!dirty.value) {
       open.value = false;
+      lockedEnvironment.value = null;
       form.value = {};
     }
-    app.notify(title.value + '已儲存' + (activeKind.value === 'reports' ? '，已依回報日期歸類。' : ''));
+    if (targetKind === 'credentials' && activeKind.value === 'environments') {
+      app.notify(`已新增可使用帳號至「${addedEnvName || '指定環境'}」，可於「可使用帳號」分頁查詢。`);
+    } else {
+      app.notify(modalTitle.value + '已儲存' + (targetKind === 'reports' ? '，已依回報日期歸類。' : ''));
+    }
     await load();
-    if (activeKind.value === 'reports' && dayOpen.value) await loadDay();
+    if (targetKind === 'reports' && dayOpen.value) await loadDay();
   } catch (e) {
     formError.value = (e as Error).message;
     conflict.value =
-      e instanceof ApiError && e.status === 409 && (activeKind.value !== 'reports' || e.code === 'REVISION_CONFLICT');
+      e instanceof ApiError && e.status === 409 && (targetKind !== 'reports' || e.code === 'REVISION_CONFLICT');
   } finally {
     busy.value = false;
   }
@@ -530,13 +590,14 @@ async function inspectConflict() {
   if (!selected.value) return;
   const session = formSession;
   const id = selected.value.id;
+  const targetKind = modalKind.value;
   try {
     const latest =
-      activeKind.value === 'credentials'
+      targetKind === 'credentials'
         ? (await api.list('/credentials', { projectId: props.projectId || selected.value.ownerProjectId, pageSize: 100 })).items.find(
             item => item.id === id,
           ) || null
-        : await api.get('/' + activeKind.value + '/' + id);
+        : await api.get('/' + targetKind + '/' + id);
     if (alive && session === formSession && open.value && selected.value?.id === id) latestRecord.value = latest;
   } catch (e) {
     if (alive && session === formSession) formError.value = (e as Error).message;
@@ -567,7 +628,7 @@ function useLatestRevision() {
         環境資訊
       </button>
       <button :class="{ active: activeKind === 'credentials' }" @click="activeKind = 'credentials'; page = 1">
-        開發／測試帳密
+        可使用帳號
       </button>
     </div>
 
@@ -578,14 +639,21 @@ function useLatestRevision() {
         <p class="muted">
           {{
             activeKind === 'credentials'
-              ? '有效帳密會直接顯示，所有可連線者皆可查看；停用帳密需先重新啟用。'
+              ? '有效帳號會直接顯示；請由「環境資訊」針對特定環境新增帳號，並於此頁搜尋與篩選。'
               : activeKind === 'delegations'
                 ? '記錄代理期間與範圍，不收集請假原因；接受紀錄不是本人驗證。'
                 : '共用資料即時取自伺服器，所有可連線者皆可維護。'
           }}
         </p>
       </div>
-      <button class="primary" :disabled="archived" @click="edit(null)">
+      <button
+        v-if="kind === 'environments' && activeKind === 'credentials'"
+        type="button"
+        @click="activeKind = 'environments'; page = 1"
+      >
+        前往環境資訊新增帳號
+      </button>
+      <button v-else class="primary" :disabled="archived" @click="edit(null)">
         <Plus :size="16" aria-hidden="true" />新增{{ title }}
       </button>
     </div>
@@ -622,11 +690,27 @@ function useLatestRevision() {
           <input
             v-model="q"
             aria-label="搜尋紀錄"
-            :placeholder="activeKind === 'reports' ? '搜尋回報內容' : '搜尋標題或內容'"
+            :placeholder="
+              activeKind === 'reports'
+                ? '搜尋回報內容'
+                : activeKind === 'credentials'
+                  ? '搜尋帳號名稱、身分權限或環境名稱'
+                  : '搜尋標題或內容'
+            "
           />
         </label>
         <button>搜尋</button>
       </form>
+
+      <select
+        v-if="activeKind === 'credentials'"
+        v-model="environmentFilter"
+        class="filter-select"
+        aria-label="依環境篩選"
+      >
+        <option value="">所有環境</option>
+        <option v-for="env in environments" :key="env.id" :value="env.id">{{ env.name }}</option>
+      </select>
 
       <select
         v-if="['reports', 'duties', 'delegations'].includes(activeKind)"
@@ -671,7 +755,7 @@ function useLatestRevision() {
         aria-label="回報日期"
       />
 
-      <button v-if="hasIssueFilters" type="button" class="quiet btn-sm" @click="resetIssueFilters">
+      <button v-if="hasFilters" type="button" class="quiet btn-sm" @click="resetFilters">
         <RotateCcw :size="14" aria-hidden="true" />重設
       </button>
 
@@ -701,15 +785,25 @@ function useLatestRevision() {
       class="empty"
     >
       <div class="empty-icon"><Bug :size="20" aria-hidden="true" /></div>
-      <h2>{{ hasIssueFilters ? '沒有符合條件的問題' : '尚無' + title }}</h2>
+      <h2>{{ hasFilters ? '沒有符合條件的' + title : '尚無' + title }}</h2>
       <p>
         {{
-          hasIssueFilters
-            ? '請調整關鍵字、狀態或嚴重度篩選條件後重試。'
-            : '建立第一筆資料，開始整理團隊工作。'
+          hasFilters
+            ? '請調整搜尋關鍵字或篩選條件後重試。'
+            : activeKind === 'credentials' && kind === 'environments'
+              ? '請切換至「環境資訊」，在對應環境列點擊「新增帳號」建立可使用帳號。'
+              : '建立第一筆資料，開始整理團隊工作。'
         }}
       </p>
-      <button v-if="hasIssueFilters" type="button" @click="resetIssueFilters">清除篩選</button>
+      <button v-if="hasFilters" type="button" @click="resetFilters">清除篩選</button>
+      <button
+        v-else-if="kind === 'environments' && activeKind === 'credentials'"
+        type="button"
+        class="primary"
+        @click="activeKind = 'environments'; page = 1"
+      >
+        前往環境資訊新增帳號
+      </button>
       <button v-else-if="!archived" type="button" class="primary" @click="edit(null)">
         <Plus :size="15" aria-hidden="true" />新增{{ title }}
       </button>
@@ -792,14 +886,15 @@ function useLatestRevision() {
           <thead>
             <tr v-if="activeKind === 'credentials'">
               <th>帳號名稱</th>
+              <th>所屬環境</th>
+              <th>身分權限</th>
               <th>登入帳密（即時顯示）</th>
               <th>狀態</th>
               <th class="col-actions">操作</th>
             </tr>
             <tr v-else-if="activeKind === 'environments'">
-              <th>環境名稱與說明</th>
+              <th>環境名稱</th>
               <th>入口網址</th>
-              <th>維護人</th>
               <th class="col-actions">操作</th>
             </tr>
             <tr v-else-if="activeKind === 'duties'">
@@ -823,7 +918,21 @@ function useLatestRevision() {
               <template v-if="activeKind === 'credentials'">
                 <td>
                   <strong>{{ record.name }}</strong>
-                  <p class="table-subline">{{ record.purpose || '尚未填寫用途說明' }}</p>
+                  <p v-if="record.loginUrl" class="table-subline">
+                    <a :href="record.loginUrl" target="_blank" rel="noopener noreferrer" class="table-link">
+                      {{ record.loginUrl }}
+                    </a>
+                  </p>
+                </td>
+                <td class="cell-nowrap">
+                  <span v-if="record.environmentId" class="badge tone-neutral">
+                    {{ environmentName(record.environmentId) }}
+                  </span>
+                  <span v-else class="muted">未指定</span>
+                </td>
+                <td class="cell-nowrap">
+                  <span v-if="record.role" class="badge tone-info">{{ record.role }}</span>
+                  <span v-else class="muted">未標註</span>
                 </td>
                 <td>
                   <div v-if="secrets[record.id]" class="secret secret-inline">
@@ -848,7 +957,6 @@ function useLatestRevision() {
               <template v-else-if="activeKind === 'environments'">
                 <td>
                   <strong>{{ record.name }}</strong>
-                  <p class="table-subline">{{ record.purpose || '尚未填寫說明' }}</p>
                 </td>
                 <td>
                   <a
@@ -862,7 +970,6 @@ function useLatestRevision() {
                   </a>
                   <span v-else class="muted">—</span>
                 </td>
-                <td>{{ personName(record.ownerPersonId) }}</td>
               </template>
 
               <!-- Duties Columns -->
@@ -911,6 +1018,12 @@ function useLatestRevision() {
               <!-- Shared Action Column -->
               <td class="col-actions">
                 <div class="table-actions">
+                  <template v-if="activeKind === 'environments'">
+                    <button class="btn-sm primary" :disabled="archived" @click="addCredentialForEnvironment(record)">
+                      <Plus :size="13" aria-hidden="true" />新增帳號
+                    </button>
+                    <button class="btn-sm" @click="viewEnvironmentCredentials(record)">查看帳號</button>
+                  </template>
                   <button
                     v-if="activeKind === 'credentials' && record.active === false"
                     class="btn-sm"
@@ -975,39 +1088,40 @@ function useLatestRevision() {
   <!-- Create / Edit Modal -->
   <Modal
     :open="open"
-    :title="(selected ? '編輯' : '新增') + title"
+    :title="(selected ? '編輯' : '新增') + modalTitle + (lockedEnvironment ? ' · ' + lockedEnvironment.name : '')"
     wide
     :busy="busy || attachmentBusy"
     @close="close"
   >
     <form v-if="open" id="record-form" @submit.prevent="save">
       <div class="detail-grid">
-        <template v-for="f in schema" :key="f.key">
-          <component
-            :is="relationKinds[f.key] ? 'div' : 'label'"
-            v-if="!(f.key === 'projectId' && projectId)"
+        <template v-for="f in modalSchema" :key="f.key">
+          <label
+            v-if="!(f.key === 'projectId' && (projectId || lockedEnvironment))"
             :class="{
               'check-label': f.type === 'checkbox',
-              'grid-span-full': f.type === 'textarea' || f.key === 'projectIds' || Boolean(relationKinds[f.key]),
+              'grid-span-full': f.type === 'textarea' || f.key === 'projectIds',
             }"
           >
             {{ f.label }}
-            <ScopedRelationPicker
-              v-if="relationKinds[f.key]"
-              v-model="form[f.key]"
-              :kind="relationKinds[f.key]"
-              :label="f.label"
-              :project-id="projectId || form.projectId"
-              :multiple="f.key === 'credentialIds'"
-              @update:model-value="changed"
-            />
-            <select v-else-if="f.key === 'projectIds'" v-model="form.projectIds" multiple aria-label="關聯專案" @change="changed">
+            <select v-if="f.key === 'projectIds'" v-model="form.projectIds" multiple aria-label="關聯專案" @change="changed">
               <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+            </select>
+            <input
+              v-else-if="f.type === 'environment' && lockedEnvironment"
+              :value="lockedEnvironment.name"
+              readonly
+              disabled
+            />
+            <select v-else-if="f.type === 'environment'" v-model="form[f.key]" @change="changed">
+              <option value="">未指定環境</option>
+              <option v-for="env in environments" :key="env.id" :value="env.id">{{ env.name }}</option>
             </select>
             <textarea
               v-else-if="f.type === 'textarea'"
               v-model="form[f.key]"
               :required="f.required"
+              :placeholder="f.placeholder"
               rows="3"
               maxlength="20000"
               @input="changed"
@@ -1037,15 +1151,16 @@ function useLatestRevision() {
               v-model="form[f.key]"
               :type="f.type || 'text'"
               :required="f.required"
+              :placeholder="f.placeholder"
               :autocomplete="f.type === 'password' ? 'new-password' : 'off'"
               maxlength="4000"
               @input="changed"
             />
-          </component>
+          </label>
         </template>
       </div>
 
-      <div v-if="activeKind === 'issues'" class="form-attachments">
+      <div v-if="modalKind === 'issues'" class="form-attachments">
         <p v-if="!projectId && !form.projectId && !selected" class="muted">
           全站問題請先儲存，再編輯並上傳截圖。
         </p>
@@ -1063,7 +1178,7 @@ function useLatestRevision() {
         </div>
       </div>
 
-      <p v-if="activeKind === 'credentials' && selected" class="form-section-note">
+      <p v-if="modalKind === 'credentials' && selected" class="form-section-note">
         帳號與密碼留白會保留原值；秘密不會預先填回表單。
       </p>
       <p class="form-section-note">
