@@ -46,13 +46,10 @@ export const fields: Record<string, Field[]> = {
     { key: 'scope', label: '值班範圍', required: true },
   ],
   delegations: [
-    { key: 'personId', label: '原負責人', type: 'person', required: true },
+    { key: 'personId', label: '請假人', type: 'person', required: true },
     { key: 'delegatePersonId', label: '代理人', type: 'person', required: true },
-    { key: 'projectId', label: '專案（空白為全站）', type: 'project' },
-    { key: 'startAt', label: '開始（台北時間）', type: 'datetime-local', required: true },
-    { key: 'endAt', label: '結束（不包含）', type: 'datetime-local', required: true },
-    { key: 'scope', label: '代理範圍', required: true },
-    { key: 'status', label: '代理確認（自選人員未驗證）', type: 'select', options: ['pending', 'accepted', 'rejected'] },
+    { key: 'startAt', label: '開始時間（台北時間）', type: 'datetime-local', required: true },
+    { key: 'endAt', label: '結束時間（台北時間）', type: 'datetime-local', required: true },
   ],
   issues: [
     { key: 'projectId', label: '專案（空白為本站）', type: 'project' },
@@ -151,6 +148,11 @@ export function payloadFor(kind: string, form: Record<string, any>) {
     } else {
       result[f.key] = kind === 'credentials' && ['account', 'password', 'notes'].includes(f.key) ? value : value === '' ? null : value;
     }
+  }
+  if (kind === 'delegations') {
+    result.scope = form.scope || '請假代理';
+    result.status = form.status || 'accepted';
+    result.projectId = form.projectId || null;
   }
   return result;
 }

@@ -26,7 +26,7 @@ export function seedRecords(ctx: any): Row[] {
     row('reports', null, {personId:kazuto.id, date:day, completed:'整理 API 成功及失敗回應，核對付款狀態。', nextPlan:'與團隊確認驗收條件。'}),
     row('duties', null, {personId:kazuto.id, startAt:start, endAt:end, scope:'內網服務與測試環境'}),
     row('duties', second.id, {personId:kiritani.id, startAt:start, endAt:end, scope:'訂單服務'}),
-    row('delegations', null, {personId:kazuto.id, delegatePersonId:kiritani.id, startAt:start, endAt:end, scope:'內網服務與測試環境', status:'accepted'}),
+    row('delegations', null, {personId:kazuto.id, delegatePersonId:kiritani.id, startAt:start, endAt:end, scope:'請假代理', status:'accepted'}),
     row('issues', first.id, {title:'文件表格在窄螢幕顯示不完整', description:'測試文件含多欄表格時，需確認手機可橫向捲動閱讀。', steps:'開啟一般文件，切換手機尺寸。', expected:'表格可在內容區域捲動。', actual:'部分欄位不容易看見。', status:'in_progress', priority:'normal', assigneeId:kiritani.id, attachmentIds:[]}),
     row('issues', null, {title:'測試服務健康檢查逾時（模擬）', description:'SignalHarbor 告警摘要示意，未連線監控服務，也不會發送 Element 通知。', status:'open', priority:'urgent', assigneeId:null, sourceInstanceId:ctx.id(), syncStatus:'示範資料', attachmentIds:[]}),
     row('issues', second.id, {title:'金流回調重試未記錄冪等鍵', description:'Webhook 重送時應依 idempotency-key 去重，避免重複入帳通知。', steps:'於測試環境重送相同 callback payload。', expected:'回傳 200 且僅寫入一筆帳務事件。', actual:'出現兩筆重複通知紀錄。', status:'verification', priority:'high', assigneeId:kazuto.id, attachmentIds:[]}),
@@ -70,9 +70,10 @@ export async function handleRecords(ctx: any): Promise<Response|undefined> {
     if (kind==='reports' && (!person(row.personId)||!row.date)) fail('請選擇有效回報人員與日期。');
     if (kind==='reports' && records.some(r=>r.kind==='reports'&&active(r)&&r.id!==row.id&&r.personId===row.personId&&r.date===row.date)) fail('此人員當天已有日報，請編輯原有紀錄。',409);
     if (['duties','delegations'].includes(kind)) {
-      if (!person(row.personId)||!row.startAt||!row.endAt||!String(row.scope||'').trim()) fail('請填寫人員、值班／代理期間與範圍。');
+      if (kind==='delegations' && !String(row.scope||'').trim()) row.scope='請假代理';
+      if (!person(row.personId)||!row.startAt||!row.endAt||(kind==='duties'&&!String(row.scope||'').trim())) fail('請填寫人員與有效期間。');
       if (!(new Date(row.endAt).getTime()>new Date(row.startAt).getTime())) fail('結束時間必須晚於開始時間。');
-      if (kind==='delegations' && (!person(row.delegatePersonId)||row.personId===row.delegatePersonId)) fail('請選擇與原負責人不同的有效代理人。');
+      if (kind==='delegations' && (!person(row.delegatePersonId)||row.personId===row.delegatePersonId)) fail('請選擇與請假人不同的有效代理人。');
     }
   };
   if (path==='/contacts' && method==='GET') {
@@ -99,7 +100,7 @@ export async function handleRecords(ctx: any): Promise<Response|undefined> {
       const stamp=now();const row: Row={id:id(),revision:1,createdAt:stamp,updatedAt:stamp,state:'active',...copy(body),kind,ownerProjectId:body.projectId||null,projectId:body.projectId||null};
       if(kind==='reports')row.status=body.status||'draft';
       if(kind==='credentials')row.active=true;
-      if(kind==='delegations')row.status=body.status||'pending';
+      if(kind==='delegations'){row.status=body.status||'accepted';if(!String(row.scope||'').trim())row.scope='請假代理';}
       if(kind==='issues')row.status=body.status||'open';
       validate(kind,row);writable(row);records.unshift(row);event(row,'建立');return ok(publicRow(row),201);
     }

@@ -372,7 +372,7 @@ function edit(record: Entity | null, targetKind = activeKind.value, targetEnviro
       targetKind === 'reports'
         ? 'draft'
         : targetKind === 'delegations'
-          ? 'pending'
+          ? 'accepted'
           : targetKind === 'issues'
             ? 'open'
             : undefined,
@@ -641,7 +641,7 @@ function useLatestRevision() {
             activeKind === 'credentials'
               ? '有效帳號會直接顯示；請由「環境資訊」針對特定環境新增帳號，並於此頁搜尋與篩選。'
               : activeKind === 'delegations'
-                ? '記錄代理期間與範圍，不收集請假原因；接受紀錄不是本人驗證。'
+                ? '記錄請假人、代理人與請假期間，不收集請假原因。'
                 : '共用資料即時取自伺服器，所有可連線者皆可維護。'
           }}
         </p>
@@ -905,9 +905,8 @@ function useLatestRevision() {
               <th class="col-actions">操作</th>
             </tr>
             <tr v-else>
-              <th>代理範圍</th>
-              <th>原負責人 → 代理人</th>
-              <th>代理期間（台北時間）</th>
+              <th>請假人 → 代理人</th>
+              <th>請假期間（台北時間）</th>
               <th>狀態</th>
               <th class="col-actions">操作</th>
             </tr>
@@ -988,13 +987,12 @@ function useLatestRevision() {
               <!-- Delegations Columns -->
               <template v-else>
                 <td>
-                  <strong>{{ record.scope || record.title }}</strong>
+                  <div>
+                    <span>{{ personName(record.personId) }}</span>
+                    <span class="muted"> → </span>
+                    <strong>{{ personName(record.delegatePersonId) }}</strong>
+                  </div>
                   <p v-if="record.leaveId" class="table-subline">自填假單連動，未經本人確認</p>
-                </td>
-                <td>
-                  <span>{{ personName(record.personId) }}</span>
-                  <span class="muted"> → </span>
-                  <strong>{{ personName(record.delegatePersonId) }}</strong>
                 </td>
                 <td class="tabular-nums muted">
                   {{ formatShortTime(record.startAt) }} ～ {{ formatShortTime(record.endAt) }}

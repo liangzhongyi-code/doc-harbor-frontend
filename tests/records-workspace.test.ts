@@ -70,4 +70,28 @@ describe('協作非同步表單',()=>{
   await flushPromises();
   expect(api.list).toHaveBeenCalledWith('/credentials',expect.objectContaining({environmentId:'env-1',search:'管理員',page:1}),expect.any(AbortSignal));
  });
+ it('請假代理表單僅需請假人、代理人與日期範圍，不顯示代理範圍與專案欄位',async()=>{
+  const w=await setup('delegations');
+  useAppStore().people=[{id:'p1',name:'桐谷',active:true,revision:1},{id:'p2',name:'和人',active:true,revision:1}];
+  await flushPromises();
+  await w.findAll('button').find(b=>b.text()==='新增請假代理')!.trigger('click');
+  await flushPromises();
+  const modal=w.find('.modal');
+  const formLabels=modal.findAll('label').map(l=>l.text().split('\n')[0].trim());
+  expect(formLabels.some(t=>t.startsWith('請假人'))).toBe(true);
+  expect(formLabels.some(t=>t.startsWith('代理人'))).toBe(true);
+  expect(formLabels.some(t=>t.startsWith('開始時間'))).toBe(true);
+  expect(formLabels.some(t=>t.startsWith('結束時間'))).toBe(true);
+  expect(modal.text()).not.toContain('代理範圍');
+  expect(modal.text()).not.toContain('專案（空白為全站）');
+  expect(modal.text()).not.toContain('代理確認');
+  await modal.findAll('label').find(l=>l.text().startsWith('請假人'))!.find('select').setValue('p1');
+  await modal.findAll('label').find(l=>l.text().startsWith('代理人'))!.find('select').setValue('p2');
+  await modal.findAll('label').find(l=>l.text().startsWith('開始時間'))!.find('input').setValue('2026-12-25T09:00');
+  await modal.findAll('label').find(l=>l.text().startsWith('結束時間'))!.find('input').setValue('2026-12-25T18:00');
+  vi.mocked(api.post).mockResolvedValue({id:'del-1',revision:1});
+  await w.find('#record-form').trigger('submit');
+  await flushPromises();
+  expect(api.post).toHaveBeenCalledWith('/delegations',expect.objectContaining({personId:'p1',delegatePersonId:'p2',scope:'請假代理',status:'accepted',projectId:null}),expect.any(String));
+ });
 });
