@@ -65,6 +65,7 @@ const tabs = [
   ['requirements', '需求文件'],
   ['api', 'API 測試'],
   ['environments', '環境與帳密'],
+  ['releases', '正式站更新'],
   ['settings', '專案設定'],
 ];
 
@@ -148,7 +149,7 @@ async function remove() {
       />
       <ApiWorkspace v-else-if="section === 'api'" :key="projectId" :project="project" />
       <RecordsWorkspace
-        v-else-if="section === 'environments'"
+        v-else-if="section === 'environments' || section === 'releases'"
         :key="projectId + section"
         :kind="section"
         :project-id="projectId"

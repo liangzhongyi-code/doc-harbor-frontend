@@ -54,6 +54,7 @@ const projectSectionLabels: Record<string, string> = {
   requirements: '需求文件',
   api: 'API 測試',
   environments: '環境與帳密',
+  releases: '正式站更新',
   settings: '專案設定',
 };
 

@@ -24,6 +24,11 @@ const app = useAppStore();
 
 function recordLabel(item: Entity | null) {
   if (!item) return '';
+  if ((item.kind || item.type) === 'release') {
+    const version = typeof item.version === 'string' ? item.version.trim() : '';
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    return version ? (title ? `${version} · ${title}` : version) : title || item.id;
+  }
   if ((item.kind || item.type) !== 'leave') return item.title || item.name || item.id;
   const storedName = typeof item.personName === 'string' ? item.personName.trim() : '';
   const name = storedName || app.people.find(person => person.id === item.personId)?.name || '';

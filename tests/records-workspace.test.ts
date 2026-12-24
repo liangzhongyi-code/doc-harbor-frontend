@@ -94,4 +94,25 @@ describe('協作非同步表單',()=>{
   await flushPromises();
   expect(api.post).toHaveBeenCalledWith('/delegations',expect.objectContaining({personId:'p1',delegatePersonId:'p2',scope:'請假代理',status:'accepted',projectId:null}),expect.any(String));
  });
+ it('專案正式站更新記錄支援版本號、更新日期與更新內容的新增、顯示與搜尋',async()=>{
+  vi.mocked(api.list).mockResolvedValue({items:[{id:'rel-1',version:'v2.4.0',releasedAt:'2026-12-24',title:'結帳效能優化',changes:'- 新增冪等鍵去重\n- 修正重試機制',status:'released',operatorId:'p1',ownerProjectId:'p1',revision:1}],total:1,page:1,pageSize:25});
+  const w=mount(RecordsWorkspace,{props:{kind:'releases',projectId:'p1'},global:{plugins:[createPinia()],stubs:{Modal:{props:['open'],template:'<div v-if="open" class="modal"><slot/><slot name="actions"/></div>'}}}});
+  mounted.push(w);
+  await flushPromises();
+  expect(w.text()).toContain('v2.4.0');
+  expect(w.text()).toContain('結帳效能優化');
+  expect(w.text()).toContain('新增冪等鍵去重');
+  expect(w.text()).toContain('已上線');
+  await w.findAll('button').find(b=>b.text().includes('新增正式站更新'))!.trigger('click');
+  await flushPromises();
+  const modal=w.find('.modal');
+  await modal.findAll('label').find(l=>l.text().startsWith('版本號'))!.find('input').setValue('v2.5.0');
+  await modal.findAll('label').find(l=>l.text().startsWith('更新日期'))!.find('input').setValue('2026-12-25');
+  await modal.findAll('label').find(l=>l.text().startsWith('更新主旨'))!.find('input').setValue('聖誕節發版');
+  await modal.findAll('label').find(l=>l.text().startsWith('更新內容'))!.find('textarea').setValue('- 新增正式站發版紀錄功能');
+  vi.mocked(api.post).mockResolvedValue({id:'rel-2',revision:1});
+  await w.find('#record-form').trigger('submit');
+  await flushPromises();
+  expect(api.post).toHaveBeenCalledWith('/releases',expect.objectContaining({projectId:'p1',version:'v2.5.0',releasedAt:'2026-12-25',title:'聖誕節發版',changes:'- 新增正式站發版紀錄功能',status:'released'}),expect.any(String));
+ });
 });

@@ -11,6 +11,7 @@ export const labels: Record<string, string> = {
   reports: '日常回報',
   environments: '專案環境',
   credentials: '可使用帳號',
+  releases: '正式站更新',
   duties: '值班安排',
   delegations: '請假代理',
   issues: '問題處理',
@@ -37,6 +38,15 @@ export const fields: Record<string, Field[]> = {
     { key: 'account', label: '帳號', type: 'password' },
     { key: 'password', label: '密碼', type: 'password' },
     { key: 'notes', label: '備註', type: 'textarea' },
+  ],
+  releases: [
+    { key: 'projectId', label: '所屬專案', type: 'project', required: true },
+    { key: 'version', label: '版本號', required: true, placeholder: '例如：v2.4.0' },
+    { key: 'releasedAt', label: '更新日期（台北時間）', type: 'date', required: true },
+    { key: 'title', label: '更新主旨（選填）', placeholder: '例如：結帳發票重試與效能優化' },
+    { key: 'status', label: '發版狀態', type: 'select', options: ['released', 'rolled_back'] },
+    { key: 'operatorId', label: '發版人員（選填）', type: 'person' },
+    { key: 'changes', label: '更新內容', type: 'textarea', required: true, placeholder: '條列本次正式站更新項目、修正問題或注意事項…' },
   ],
   duties: [
     { key: 'personId', label: '值班人員', type: 'person', required: true },
@@ -84,6 +94,8 @@ export const stateLabels: Record<string, string> = {
   triaged: '已分流',
   pending_verification: '待驗證',
   closed: '已關閉',
+  released: '已上線',
+  rolled_back: '已回滾',
   low: '低',
   normal: '一般',
   high: '高',
@@ -98,6 +110,7 @@ export function statusTone(value?: string | null): string {
     case 'accepted':
     case 'submitted':
     case 'closed':
+    case 'released':
       return 'tone-success';
     case 'in_progress':
     case 'triaged':
@@ -118,6 +131,7 @@ export function statusTone(value?: string | null): string {
     case 'rejected':
     case 'cancelled':
     case 'urgent':
+    case 'rolled_back':
       return 'tone-danger';
     case 'low':
       return 'tone-neutral';

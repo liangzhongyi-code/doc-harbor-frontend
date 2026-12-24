@@ -117,6 +117,7 @@ const issueStats = computed(() => {
 const hasFilters = computed(() => {
   if (activeKind.value === 'issues') return Boolean(q.value.trim() || statusFilter.value || priorityFilter.value);
   if (activeKind.value === 'credentials') return Boolean(q.value.trim() || environmentFilter.value);
+  if (activeKind.value === 'releases') return Boolean(q.value.trim() || statusFilter.value);
   return false;
 });
 
@@ -238,6 +239,7 @@ async function loadEnvironmentsForProject(targetProjectId?: string | null) {
 const filterStates: Record<string, string[]> = {
   issues: ['open', 'in_progress', 'verification', 'closed'],
   delegations: ['pending', 'accepted', 'rejected'],
+  releases: ['released', 'rolled_back'],
 };
 
 function safeLeave() {
@@ -366,16 +368,20 @@ function edit(record: Entity | null, targetKind = activeKind.value, targetEnviro
     role: record?.role || '',
     loginUrl: targetEnvironment?.url || record?.loginUrl || '',
     personId: app.actorId || '',
+    operatorId: app.actorId || '',
     date: taipeiDate(),
+    releasedAt: taipeiDate(),
     priority: 'normal',
     status:
       targetKind === 'reports'
         ? 'draft'
         : targetKind === 'delegations'
           ? 'accepted'
-          : targetKind === 'issues'
-            ? 'open'
-            : undefined,
+          : targetKind === 'releases'
+            ? 'released'
+            : targetKind === 'issues'
+              ? 'open'
+              : undefined,
     ...record,
   };
   if (targetEnvironment) {
@@ -640,9 +646,11 @@ function useLatestRevision() {
           {{
             activeKind === 'credentials'
               ? '有效帳號會直接顯示；請由「環境資訊」針對特定環境新增帳號，並於此頁搜尋與篩選。'
-              : activeKind === 'delegations'
-                ? '記錄請假人、代理人與請假期間，不收集請假原因。'
-                : '共用資料即時取自伺服器，所有可連線者皆可維護。'
+              : activeKind === 'releases'
+                ? '記錄本專案每次正式站更新的版本號、發版日期與更新內容。'
+                : activeKind === 'delegations'
+                  ? '記錄請假人、代理人與請假期間，不收集請假原因。'
+                  : '共用資料即時取自伺服器，所有可連線者皆可維護。'
           }}
         </p>
       </div>
@@ -695,7 +703,9 @@ function useLatestRevision() {
                 ? '搜尋回報內容'
                 : activeKind === 'credentials'
                   ? '搜尋帳號名稱、身分權限或環境名稱'
-                  : '搜尋標題或內容'
+                  : activeKind === 'releases'
+                    ? '搜尋版本號、主旨或更新內容'
+                    : '搜尋標題或內容'
             "
           />
         </label>
@@ -897,6 +907,13 @@ function useLatestRevision() {
               <th>入口網址</th>
               <th class="col-actions">操作</th>
             </tr>
+            <tr v-else-if="activeKind === 'releases'">
+              <th>版本號</th>
+              <th>更新內容</th>
+              <th>發版人員</th>
+              <th class="num-col">更新日期</th>
+              <th class="col-actions">操作</th>
+            </tr>
             <tr v-else-if="activeKind === 'duties'">
               <th>值班範圍</th>
               <th>值班人員</th>
@@ -969,6 +986,24 @@ function useLatestRevision() {
                   </a>
                   <span v-else class="muted">—</span>
                 </td>
+              </template>
+
+              <!-- Releases Columns -->
+              <template v-else-if="activeKind === 'releases'">
+                <td class="cell-nowrap">
+                  <div class="release-meta">
+                    <span class="release-version tabular-nums">{{ record.version }}</span>
+                    <span class="badge" :class="statusTone(record.status || 'released')">
+                      {{ stateLabels[record.status || 'released'] || record.status || '已上線' }}
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <strong v-if="record.title">{{ record.title }}</strong>
+                  <p class="release-notes">{{ record.changes }}</p>
+                </td>
+                <td class="cell-nowrap">{{ record.operatorId ? personName(record.operatorId) : '—' }}</td>
+                <td class="num-col tabular-nums muted">{{ record.releasedAt || '—' }}</td>
               </template>
 
               <!-- Duties Columns -->

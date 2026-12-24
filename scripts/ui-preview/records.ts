@@ -1,6 +1,6 @@
 type Row = Record<string, any>;
-const kinds = ['reports', 'environments', 'credentials', 'duties', 'delegations', 'issues'];
-const singular: Record<string, string> = {reports:'report', environments:'environment', credentials:'credential', duties:'duty', delegations:'delegation', issues:'issue'};
+const kinds = ['reports', 'environments', 'credentials', 'releases', 'duties', 'delegations', 'issues'];
+const singular: Record<string, string> = {reports:'report', environments:'environment', credentials:'credential', releases:'release', duties:'duty', delegations:'delegation', issues:'issue'};
 const active = (row: Row) => !row.deleted && !row.deletedAt;
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -22,6 +22,10 @@ export function seedRecords(ctx: any): Row[] {
   const orderOperator = row('credentials', second.id, {name:'訂單一般測試員', role:'一般操作員', environmentId:orderEnvironment.id, account:'orders_staff', password:'orders-staff-demo', notes:'示範帳密', active:true, loginUrl:'https://orders.example.invalid'});
   return [
     environment, qa, orderEnvironment, devAdmin, qaAdmin, qaReviewer, orderAdmin, orderOperator,
+    row('releases', first.id, {version:'v2.4.0', releasedAt:day, title:'企業後台介面重構與手冊導航優化', changes:'- 全面統一深色夜晚主題與 6 組企業色票\n- 調整環境資訊直接新增多組可使用帳號與身分權限\n- 移除重複頂部分頁列，所有新增編輯表單改為置中彈窗', operatorId:kiritani.id, status:'released'}),
+    row('releases', first.id, {version:'v2.3.1', releasedAt:'2026-12-18', title:'修正文件附圖與回收桶還原檢查', changes:'- 修正窄螢幕文件表格橫向捲動裁切問題\n- 補齊假單取消時同步更新代理狀態與通知佇列', operatorId:kazuto.id, status:'released'}),
+    row('releases', second.id, {version:'v1.8.0', releasedAt:day, title:'金流回調冪等鍵去重與發票重試', changes:'- 新增 Webhook callback 依 idempotency-key 去重機制\n- 修正電子發票列印逾時未自動重試問題\n- 補齊訂單列表金額欄位等寬對齊顯示', operatorId:kazuto.id, status:'released'}),
+    row('releases', second.id, {version:'v1.7.4', releasedAt:'2026-12-12', title:'退款狀態對帳修正（已回滾）', changes:'- 調整部分退款手續費計算順序\n- 因外部金流對帳格式差異暫時回滾，改於 v1.8.0 重新上線', operatorId:kiritani.id, status:'rolled_back'}),
     row('reports', null, {personId:kiritani.id, date:day, completed:'確認一般文件與需求分區，整理環境資訊。', nextPlan:'補齊 API 驗收資料，確認手機版操作。'}),
     row('reports', null, {personId:kazuto.id, date:day, completed:'整理 API 成功及失敗回應，核對付款狀態。', nextPlan:'與團隊確認驗收條件。'}),
     row('duties', null, {personId:kazuto.id, startAt:start, endAt:end, scope:'內網服務與測試環境'}),
@@ -64,9 +68,10 @@ export async function handleRecords(ctx: any): Promise<Response|undefined> {
   };
   const changed = (row: Row, action: string) => {row.revision++;row.updatedAt=now();event(row,action);return publicRow(row);};
   const validate = (kind: string, row: Row, previous?: Row) => {
-    if (['environments','credentials'].includes(kind) && !store.projects.some((p: Row)=>p.id===projectId(row)&&active(p))) fail('請選擇有效的所屬專案。');
+    if (['environments','credentials','releases'].includes(kind) && !store.projects.some((p: Row)=>p.id===projectId(row)&&active(p))) fail('請選擇有效的所屬專案。');
     if (kind==='issues' && !String(row.title||'').trim()) fail('請填寫標題。');
     if (['environments','credentials'].includes(kind) && !String(row.name||'').trim()) fail('請填寫名稱。');
+    if (kind==='releases' && (!String(row.version||'').trim()||!row.releasedAt||!String(row.changes||'').trim())) fail('請填寫版本號、更新日期與更新內容。');
     if (kind==='reports' && (!person(row.personId)||!row.date)) fail('請選擇有效回報人員與日期。');
     if (kind==='reports' && records.some(r=>r.kind==='reports'&&active(r)&&r.id!==row.id&&r.personId===row.personId&&r.date===row.date)) fail('此人員當天已有日報，請編輯原有紀錄。',409);
     if (['duties','delegations'].includes(kind)) {
@@ -92,14 +97,16 @@ export async function handleRecords(ctx: any): Promise<Response|undefined> {
       const query=(params.get('search')||params.get('q')||'').trim().toLocaleLowerCase();
       if(query)rows=rows.filter(r=>{
         const envName=r.environmentId?(records.find(e=>e.kind==='environments'&&active(e)&&e.id===r.environmentId)?.name||''):'';
-        return [r.title,r.name,r.role,r.loginUrl,r.url,envName,r.description,r.purpose,r.completed,r.scope].some(v=>String(v||'').toLocaleLowerCase().includes(query));
+        return [r.title,r.name,r.version,r.changes,r.role,r.loginUrl,r.url,envName,r.description,r.purpose,r.completed,r.scope].some(v=>String(v||'').toLocaleLowerCase().includes(query));
       });
+      if(kind==='releases')rows=rows.slice().sort((a,b)=>String(b.releasedAt||'').localeCompare(String(a.releasedAt||'')));
       return ok(page(rows.map(publicRow)));
     }
     if (method==='POST') {
       const stamp=now();const row: Row={id:id(),revision:1,createdAt:stamp,updatedAt:stamp,state:'active',...copy(body),kind,ownerProjectId:body.projectId||null,projectId:body.projectId||null};
       if(kind==='reports')row.status=body.status||'draft';
       if(kind==='credentials')row.active=true;
+      if(kind==='releases')row.status=body.status||'released';
       if(kind==='delegations'){row.status=body.status||'accepted';if(!String(row.scope||'').trim())row.scope='請假代理';}
       if(kind==='issues')row.status=body.status||'open';
       validate(kind,row);writable(row);records.unshift(row);event(row,'建立');return ok(publicRow(row),201);

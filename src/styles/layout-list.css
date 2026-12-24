@@ -424,6 +424,33 @@ article.record-row:last-of-type {
   overflow-wrap: anywhere;
 }
 
+/* ---- Production Release Changelog ---- */
+.release-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.release-version {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--fg);
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+}
+
+.release-notes {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
 @media (max-width: 1000px) {
   .credential-row .record-content {
     grid-template-columns: minmax(0, 1fr);
