@@ -9,6 +9,7 @@ export function seedRecords(ctx: any): Row[] {
   const [kiritani, kazuto] = ctx.people;
   const stamp = ctx.now();
   const day = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date(stamp));
+  const daysAgo = (n: number) => new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date(new Date(stamp).getTime() - n * 86400000));
   const start = new Date(new Date(stamp).getTime()-3600000).toISOString();
   const end = new Date(new Date(stamp).getTime()+7*86400000).toISOString();
   const row = (kind: string, projectId: string|null, fields: Row) => ({id:ctx.id(), revision:1, kind, projectId, ownerProjectId:projectId, createdAt:stamp, updatedAt:stamp, state:'active', ...fields});
@@ -23,9 +24,9 @@ export function seedRecords(ctx: any): Row[] {
   return [
     environment, qa, orderEnvironment, devAdmin, qaAdmin, qaReviewer, orderAdmin, orderOperator,
     row('releases', first.id, {version:'v2.4.0', releasedAt:day, title:'企業後台介面重構與手冊導航優化', changes:'- 全面統一深色夜晚主題與 6 組企業色票\n- 調整環境資訊直接新增多組可使用帳號與身分權限\n- 移除重複頂部分頁列，所有新增編輯表單改為置中彈窗', operatorId:kiritani.id, status:'released'}),
-    row('releases', first.id, {version:'v2.3.1', releasedAt:'2026-12-18', title:'修正文件附圖與回收桶還原檢查', changes:'- 修正窄螢幕文件表格橫向捲動裁切問題\n- 補齊假單取消時同步更新代理狀態與通知佇列', operatorId:kazuto.id, status:'released'}),
+    row('releases', first.id, {version:'v2.3.1', releasedAt:daysAgo(11), title:'修正文件附圖與回收桶還原檢查', changes:'- 修正窄螢幕文件表格橫向捲動裁切問題\n- 補齊假單取消時同步更新代理狀態與通知佇列', operatorId:kazuto.id, status:'released'}),
     row('releases', second.id, {version:'v1.8.0', releasedAt:day, title:'金流回調冪等鍵去重與發票重試', changes:'- 新增 Webhook callback 依 idempotency-key 去重機制\n- 修正電子發票列印逾時未自動重試問題\n- 補齊訂單列表金額欄位等寬對齊顯示', operatorId:kazuto.id, status:'released'}),
-    row('releases', second.id, {version:'v1.7.4', releasedAt:'2026-12-12', title:'退款狀態對帳修正（已回滾）', changes:'- 調整部分退款手續費計算順序\n- 因外部金流對帳格式差異暫時回滾，改於 v1.8.0 重新上線', operatorId:kiritani.id, status:'rolled_back'}),
+    row('releases', second.id, {version:'v1.7.4', releasedAt:daysAgo(17), title:'退款狀態對帳修正（已回滾）', changes:'- 調整部分退款手續費計算順序\n- 因外部金流對帳格式差異暫時回滾，改於 v1.8.0 重新上線', operatorId:kiritani.id, status:'rolled_back'}),
     row('reports', null, {personId:kiritani.id, date:day, completed:'確認一般文件與需求分區，整理環境資訊。', nextPlan:'補齊 API 驗收資料，確認手機版操作。'}),
     row('reports', null, {personId:kazuto.id, date:day, completed:'整理 API 成功及失敗回應，核對付款狀態。', nextPlan:'與團隊確認驗收條件。'}),
     row('duties', null, {personId:kazuto.id, startAt:start, endAt:end, scope:'內網服務與測試環境'}),
@@ -55,7 +56,7 @@ export async function handleRecords(ctx: any): Promise<Response|undefined> {
   const writable = (row: Row, checkRevision = true) => {
     const project = store.projects.find((p: Row)=>p.id===projectId(row));
     if (project && (project.archivedAt || project.state==='archived')) fail('專案已歸檔，請先取消歸檔。',409);
-    if (checkRevision && body?.revision !== undefined && body.revision !== row.revision) fail('資料已被修改，請重新載入後再操作。',409,row.kind==='reports'?'REVISION_CONFLICT':'PREVIEW_VALIDATION');
+    if (checkRevision && body?.revision !== undefined && body.revision !== row.revision) fail('資料已被修改，請重新載入後再操作。',409,'REVISION_CONFLICT');
   };
   const publicRow = (row: Row) => {
     const output = copy(row);
@@ -67,10 +68,17 @@ export async function handleRecords(ctx: any): Promise<Response|undefined> {
     history.push({id:id(),recordId:row.id,kind:row.kind,action,actorPersonId:actor(),createdAt:now(),snapshot:publicRow(row)});
   };
   const changed = (row: Row, action: string) => {row.revision++;row.updatedAt=now();event(row,action);return publicRow(row);};
+  const validHttpUrl = (value: any) => {
+    if (!value || !String(value).trim()) return true;
+    try { const parsed = new URL(String(value).trim()); return ['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password; } catch { return false; }
+  };
   const validate = (kind: string, row: Row, previous?: Row) => {
     if (['environments','credentials','releases'].includes(kind) && !store.projects.some((p: Row)=>p.id===projectId(row)&&active(p))) fail('請選擇有效的所屬專案。');
-    if (kind==='issues' && !String(row.title||'').trim()) fail('請填寫標題。');
+    if (kind==='issues' && (!String(row.title||'').trim()||!String(row.description||'').trim())) fail('請填寫問題標題與問題說明。');
     if (['environments','credentials'].includes(kind) && !String(row.name||'').trim()) fail('請填寫名稱。');
+    if (kind==='environments' && !validHttpUrl(row.url)) fail('網址只接受不含帳密的 HTTP 或 HTTPS。');
+    if (kind==='credentials' && !String(row.role||'').trim()) fail('請填寫身分權限。');
+    if (kind==='credentials' && !validHttpUrl(row.loginUrl)) fail('登入網址只接受不含帳密的 HTTP 或 HTTPS。');
     if (kind==='releases' && (!String(row.version||'').trim()||!row.releasedAt||!String(row.changes||'').trim())) fail('請填寫版本號、更新日期與更新內容。');
     if (kind==='reports' && (!person(row.personId)||!row.date)) fail('請選擇有效回報人員與日期。');
     if (kind==='reports' && records.some(r=>r.kind==='reports'&&active(r)&&r.id!==row.id&&r.personId===row.personId&&r.date===row.date)) fail('此人員當天已有日報，請編輯原有紀錄。',409);

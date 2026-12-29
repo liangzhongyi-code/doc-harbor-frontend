@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router';
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import { CalendarOff, Plus } from '@lucide/vue';
 import { api, ApiError, operationKey } from '../api/client';
 import type { Entity } from '../api/types';
@@ -13,6 +13,7 @@ import Pagination from './Pagination.vue';
 
 const app = useAppStore();
 const route = useRoute();
+const router = useRouter();
 const items = ref<Entity[]>([]);
 const page = ref(1);
 const total = ref(0);
@@ -29,6 +30,7 @@ const conflict = ref(false);
 const historyOpen = ref(false);
 const history = ref<Entity[]>([]);
 const historyLoading = ref(false);
+const historyError = ref('');
 const latest = ref<Entity | null>(null);
 
 const emptyForm = (): LeaveForm => {
@@ -115,11 +117,27 @@ function changed() {
 }
 
 function toggleAllDay() {
-  const start = form.value.start.slice(0, 10);
-  const end = form.value.end.slice(0, 10);
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const start = form.value.start ? form.value.start.slice(0, 10) : today;
+  const end = form.value.end ? form.value.end.slice(0, 10) : start;
   form.value.start = start + (form.value.allDay ? '' : 'T09:00');
   form.value.end = end + (form.value.allDay ? '' : 'T18:00');
   changed();
+}
+
+function handlePersonChange() {
+  if (form.value.personId && form.value.personId === form.value.delegatePersonId) {
+    form.value.delegatePersonId = '';
+  }
+  changed();
+}
+
+function clearLeaveQuery() {
+  if (route.query.leave !== undefined) {
+    const nextQuery = { ...route.query };
+    delete nextQuery.leave;
+    void router.replace({ query: nextQuery });
+  }
 }
 
 function edit(record: Entity | null) {
@@ -149,6 +167,7 @@ function close() {
     form.value = emptyForm();
     selected.value = null;
     latest.value = null;
+    clearLeaveQuery();
   }
 }
 
@@ -245,12 +264,13 @@ async function viewHistory(record: Entity) {
   const session = ++historySession;
   historyOpen.value = true;
   historyLoading.value = true;
+  historyError.value = '';
   history.value = [];
   try {
     const result = await api.get('/leaves/' + record.id + '/history');
     if (alive && session === historySession) history.value = result.items || [];
   } catch (e) {
-    if (alive && session === historySession) error.value = (e as Error).message;
+    if (alive && session === historySession) historyError.value = (e as Error).message;
   } finally {
     if (alive && session === historySession) historyLoading.value = false;
   }
@@ -394,7 +414,7 @@ watch(
       <div class="detail-grid">
         <label>
           請假人員
-          <select v-model="form.personId" required @change="changed">
+          <select v-model="form.personId" required @change="handlePersonChange">
             <option value="">請選擇</option>
             <option v-for="p in app.people" :key="p.id" :value="p.id" :disabled="!p.active">
               {{ p.name }}{{ p.active ? '' : '（已停用）' }}
@@ -453,7 +473,8 @@ watch(
     </template>
   </Modal>
 
-  <Modal :open="historyOpen" title="請假單歷程" variant="drawer" wide @close="historySession++; historyOpen = false">
+  <Modal :open="historyOpen" title="請假單歷程" variant="drawer" wide @close="historySession++; historyOpen = false; clearLeaveQuery()">
+    <ErrorBanner :message="historyError" />
     <p v-if="historyLoading" role="status">載入歷程中…</p>
     <article v-for="event in history" :key="event.id" class="comment">
       <small class="tabular-nums">{{ event.createdAt }} · {{ event.action }} · {{ personName(event.actorPersonId) }}</small>

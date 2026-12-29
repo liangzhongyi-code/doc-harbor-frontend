@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, onMounted } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
-import { Bug, Paperclip, Plus, RotateCcw, Search } from '@lucide/vue';
+import { Bug, CalendarClock, ClipboardList, KeyRound, Paperclip, Plus, Rocket, RotateCcw, Search, Server, UserCheck } from '@lucide/vue';
 import { api, ApiError, operationKey } from '../api/client';
 import type { Entity, Project } from '../api/types';
-import { LatestRequest } from '../state/workspace';
+import { LatestRequest, safeHttpUrl } from '../state/workspace';
 import { fields, labels, stateLabels, statusTone, taipeiDate, payloadFor } from '../state/records';
 import { useAppStore } from '../stores/app';
 import CurrentContacts from './CurrentContacts.vue';
@@ -44,13 +44,37 @@ const secretErrors = ref<Record<string, string>>({});
 let alive = true;
 let formSession = 0;
 let revealRequestId = 0;
+let historySession = 0;
+let envLoadSession = 0;
+let preserveEnvFilterOnSwitch = false;
 let key = operationKey();
 
 const requests = new LatestRequest();
 const historyOpen = ref(false);
 const history = ref<Entity[]>([]);
+const historyLoading = ref(false);
+const historyError = ref('');
 const attachmentIds = ref<string[]>([]);
 const attachmentBusy = ref(false);
+
+const emptyIcon = computed(() => {
+  switch (activeKind.value) {
+    case 'reports':
+      return ClipboardList;
+    case 'environments':
+      return Server;
+    case 'credentials':
+      return KeyRound;
+    case 'releases':
+      return Rocket;
+    case 'duties':
+      return CalendarClock;
+    case 'delegations':
+      return UserCheck;
+    default:
+      return Bug;
+  }
+});
 
 const title = computed(() => labels[activeKind.value] || activeKind.value);
 const modalTitle = computed(() => labels[modalKind.value] || modalKind.value);
@@ -115,16 +139,23 @@ const issueStats = computed(() => {
 });
 
 const hasFilters = computed(() => {
-  if (activeKind.value === 'issues') return Boolean(q.value.trim() || statusFilter.value || priorityFilter.value);
-  if (activeKind.value === 'credentials') return Boolean(q.value.trim() || environmentFilter.value);
-  if (activeKind.value === 'releases') return Boolean(q.value.trim() || statusFilter.value);
-  return false;
+  const searchActive = activeKind.value === 'reports' ? Boolean(reportSearch.value.trim()) : Boolean(q.value.trim());
+  if (activeKind.value === 'issues') return Boolean(searchActive || statusFilter.value || priorityFilter.value);
+  if (activeKind.value === 'credentials') return Boolean(searchActive || environmentFilter.value);
+  if (activeKind.value === 'releases') return Boolean(searchActive || statusFilter.value);
+  if (activeKind.value === 'reports') return Boolean(searchActive || personFilter.value || dateFilter.value);
+  if (activeKind.value === 'duties') return Boolean(searchActive || personFilter.value);
+  if (activeKind.value === 'delegations') return Boolean(searchActive || personFilter.value || statusFilter.value);
+  return searchActive;
 });
 
 function resetFilters() {
   q.value = '';
+  reportSearch.value = '';
   statusFilter.value = '';
   priorityFilter.value = '';
+  personFilter.value = '';
+  dateFilter.value = '';
   environmentFilter.value = '';
   if (page.value !== 1) page.value = 1;
   else void load();
@@ -213,8 +244,18 @@ watch(activeKind, next => {
   dayOpen.value = false;
   dayRequests.cancel();
   dayItems.value = [];
+  q.value = '';
+  reportSearch.value = '';
+  statusFilter.value = '';
+  personFilter.value = '';
+  dateFilter.value = '';
   priorityFilter.value = '';
-  if (next !== 'credentials') environmentFilter.value = '';
+  if (next !== 'credentials') {
+    environmentFilter.value = '';
+  } else if (!preserveEnvFilterOnSwitch) {
+    environmentFilter.value = '';
+  }
+  preserveEnvFilterOnSwitch = false;
 });
 
 function changeProject() {
@@ -226,13 +267,14 @@ function changeProject() {
 }
 
 async function loadEnvironmentsForProject(targetProjectId?: string | null) {
+  const session = ++envLoadSession;
   if (!targetProjectId) {
     environments.value = [];
     return;
   }
   try {
     const result = await api.list('/environments', { projectId: targetProjectId, pageSize: 100 });
-    if (alive) environments.value = result.items || [];
+    if (alive && session === envLoadSession) environments.value = result.items || [];
   } catch {}
 }
 
@@ -260,6 +302,8 @@ onBeforeRouteUpdate(safeLeave);
 onBeforeUnmount(() => {
   alive = false;
   formSession++;
+  historySession++;
+  envLoadSession++;
   requests.cancel();
   dayRequests.cancel();
   clearSecret();
@@ -361,19 +405,23 @@ function edit(record: Entity | null, targetKind = activeKind.value, targetEnviro
   modalKind.value = targetKind;
   lockedEnvironment.value = targetEnvironment;
   selected.value = record;
-  const projectValue = props.projectId || targetEnvironment?.ownerProjectId || targetEnvironment?.projectId || record?.ownerProjectId || '';
+  const projectValue = props.projectId || targetEnvironment?.ownerProjectId || targetEnvironment?.projectId || record?.ownerProjectId || record?.projectId || '';
   form.value = {
+    ...record,
     projectId: projectValue,
     environmentId: targetEnvironment?.id || record?.environmentId || '',
     role: record?.role || '',
     loginUrl: targetEnvironment?.url || record?.loginUrl || '',
-    personId: app.actorId || '',
-    operatorId: app.actorId || '',
-    date: taipeiDate(),
-    releasedAt: taipeiDate(),
-    priority: 'normal',
+    personId: record?.personId ?? (app.actorId || ''),
+    delegatePersonId: record?.delegatePersonId ?? '',
+    assigneeId: record?.assigneeId ?? '',
+    operatorId: record ? record.operatorId ?? '' : app.actorId || '',
+    date: record?.date || taipeiDate(),
+    releasedAt: record?.releasedAt || taipeiDate(),
+    priority: record?.priority || 'normal',
     status:
-      targetKind === 'reports'
+      record?.status ??
+      (targetKind === 'reports'
         ? 'draft'
         : targetKind === 'delegations'
           ? 'accepted'
@@ -381,8 +429,7 @@ function edit(record: Entity | null, targetKind = activeKind.value, targetEnviro
             ? 'released'
             : targetKind === 'issues'
               ? 'open'
-              : undefined,
-    ...record,
+              : undefined),
   };
   if (targetEnvironment) {
     form.value.projectId = projectValue;
@@ -397,12 +444,13 @@ function edit(record: Entity | null, targetKind = activeKind.value, targetEnviro
     }
     if (f.type === 'datetime-local' && form.value[f.key]) {
       const d = new Date(form.value[f.key]);
-      form.value[f.key] = new Date(d.getTime() + 8 * 3600000).toISOString().slice(0, 16);
+      form.value[f.key] = Number.isFinite(d.getTime()) ? new Date(d.getTime() + 8 * 3600000).toISOString().slice(0, 16) : '';
     }
   }
   if (targetKind === 'credentials') {
     form.value.account = '';
     form.value.password = '';
+    form.value.notes = '';
     if (!targetEnvironment && projectValue) void loadEnvironmentsForProject(projectValue);
   }
   attachmentIds.value = record?.attachmentIds || [];
@@ -419,6 +467,7 @@ function addCredentialForEnvironment(environment: Entity) {
 }
 
 function viewEnvironmentCredentials(environment: Entity) {
+  preserveEnvFilterOnSwitch = true;
   environmentFilter.value = environment.id;
   q.value = '';
   activeKind.value = 'credentials';
@@ -446,11 +495,33 @@ async function save() {
   formError.value = '';
   conflict.value = false;
   try {
+    for (const field of fields[targetKind] || []) {
+      if (field.required && (!field.type || field.type === 'text' || field.type === 'textarea')) {
+        if (!String(form.value[field.key] ?? '').trim()) {
+          throw new Error(`請填寫${field.label}。`);
+        }
+      }
+    }
+    if (targetKind === 'environments' && form.value.url && String(form.value.url).trim() && !safeHttpUrl(form.value.url)) {
+      throw new Error('入口網址須為不含帳密的 http:// 或 https:// 網址。');
+    }
+    if (targetKind === 'credentials' && form.value.loginUrl && String(form.value.loginUrl).trim() && !safeHttpUrl(form.value.loginUrl)) {
+      throw new Error('登入網址須為不含帳密的 http:// 或 https:// 網址。');
+    }
     const payload = payloadFor(targetKind, form.value);
+    if (targetKind === 'duties' || targetKind === 'delegations') {
+      if (payload.startAt && payload.endAt && !(Date.parse(payload.endAt) > Date.parse(payload.startAt))) {
+        throw new Error('結束時間必須晚於開始時間。');
+      }
+      if (targetKind === 'delegations' && payload.personId && payload.personId === payload.delegatePersonId) {
+        throw new Error('代理人不得與請假人相同。');
+      }
+    }
     if (targetKind === 'issues') payload.attachmentIds = attachmentIds.value;
     if (targetKind === 'credentials' && selected.value) {
       if (!form.value.account) delete payload.account;
       if (!form.value.password) delete payload.password;
+      if (!form.value.notes) delete payload.notes;
     }
     const saved = selected.value
       ? await api.patch('/' + targetKind + '/' + selected.value.id, { ...payload, revision: selected.value.revision })
@@ -473,20 +544,28 @@ async function save() {
   } catch (e) {
     formError.value = (e as Error).message;
     conflict.value =
-      e instanceof ApiError && e.status === 409 && (targetKind !== 'reports' || e.code === 'REVISION_CONFLICT');
+      Boolean(selected.value) &&
+      e instanceof ApiError &&
+      e.status === 409 &&
+      (e.code === 'REVISION_CONFLICT' || !e.code);
   } finally {
     busy.value = false;
   }
 }
 
 async function viewHistory(record: Entity) {
+  const session = ++historySession;
   historyOpen.value = true;
+  historyLoading.value = true;
+  historyError.value = '';
   history.value = [];
   try {
     const result = await api.get('/' + activeKind.value + '/' + record.id + '/history');
-    history.value = result.items;
+    if (alive && session === historySession) history.value = result.items || [];
   } catch (e) {
-    error.value = (e as Error).message;
+    if (alive && session === historySession) historyError.value = (e as Error).message;
+  } finally {
+    if (alive && session === historySession) historyLoading.value = false;
   }
 }
 
@@ -530,17 +609,24 @@ async function uploadAttachment(event: Event) {
 }
 
 async function remove(record: Entity) {
+  if (busy.value) return;
   if (record.leaveId && activeKind.value === 'delegations') {
     error.value = '這筆代理由假單連動，請至請假單取消或回收。';
     return;
   }
   if (!confirm('將這筆' + title.value + '移至回收桶？')) return;
+  busy.value = true;
+  error.value = '';
+  if (activeKind.value === 'reports' && dayOpen.value) dayError.value = '';
   try {
     await api.remove('/' + activeKind.value + '/' + record.id, record.revision);
     await load();
     if (activeKind.value === 'reports' && dayOpen.value) await loadDay();
   } catch (e) {
-    error.value = (e as Error).message;
+    if (activeKind.value === 'reports' && dayOpen.value) dayError.value = (e as Error).message;
+    else error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
   }
 }
 
@@ -583,12 +669,16 @@ function retrySecret(record: Entity) {
 }
 
 async function enable(record: Entity) {
-  if (!confirm('重新啟用這筆還原的帳密？請先核對帳號是否仍有效。')) return;
+  if (busy.value || !confirm('重新啟用這筆還原的帳密？請先核對帳號是否仍有效。')) return;
+  busy.value = true;
+  error.value = '';
   try {
     await api.post('/credentials/' + record.id + '/enable', { revision: record.revision, confirm: true });
     await load();
   } catch (e) {
     error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
   }
 }
 
@@ -598,16 +688,18 @@ async function inspectConflict() {
   const id = selected.value.id;
   const targetKind = modalKind.value;
   try {
-    const latest =
-      targetKind === 'credentials'
-        ? (await api.list('/credentials', { projectId: props.projectId || selected.value.ownerProjectId, pageSize: 100 })).items.find(
-            item => item.id === id,
-          ) || null
-        : await api.get('/' + targetKind + '/' + id);
+    const latest = await api.get('/' + targetKind + '/' + id);
     if (alive && session === formSession && open.value && selected.value?.id === id) latestRecord.value = latest;
   } catch (e) {
     if (alive && session === formSession) formError.value = (e as Error).message;
   }
+}
+
+function handlePersonFieldChange(fieldKey: string) {
+  if (modalKind.value === 'delegations' && fieldKey === 'personId' && form.value.personId && form.value.personId === form.value.delegatePersonId) {
+    form.value.delegatePersonId = '';
+  }
+  changed();
 }
 
 function useLatestRevision() {
@@ -794,7 +886,7 @@ function useLatestRevision() {
       v-else-if="activeKind === 'reports' ? !reportDays.length : !visibleItems.length"
       class="empty"
     >
-      <div class="empty-icon"><Bug :size="20" aria-hidden="true" /></div>
+      <div class="empty-icon"><component :is="emptyIcon" :size="20" aria-hidden="true" /></div>
       <h2>{{ hasFilters ? '沒有符合條件的' + title : '尚無' + title }}</h2>
       <p>
         {{
@@ -892,7 +984,7 @@ function useLatestRevision() {
     <!-- High-Density Enterprise DataTable: Duties / Delegations / Environments / Credentials -->
     <div v-else class="table-card">
       <div class="table-scroll">
-        <table>
+        <table :class="{ 'table-top': activeKind === 'releases' }">
           <thead>
             <tr v-if="activeKind === 'credentials'">
               <th>帳號名稱</th>
@@ -935,9 +1027,16 @@ function useLatestRevision() {
                 <td>
                   <strong>{{ record.name }}</strong>
                   <p v-if="record.loginUrl" class="table-subline">
-                    <a :href="record.loginUrl" target="_blank" rel="noopener noreferrer" class="table-link">
+                    <a
+                      v-if="safeHttpUrl(record.loginUrl)"
+                      :href="safeHttpUrl(record.loginUrl)!"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="table-link"
+                    >
                       {{ record.loginUrl }}
                     </a>
+                    <span v-else class="muted">{{ record.loginUrl }}</span>
                   </p>
                 </td>
                 <td class="cell-nowrap">
@@ -971,19 +1070,20 @@ function useLatestRevision() {
 
               <!-- Environments Columns -->
               <template v-else-if="activeKind === 'environments'">
-                <td>
+                <td class="env-name-cell">
                   <strong>{{ record.name }}</strong>
                 </td>
-                <td>
+                <td class="env-url-cell">
                   <a
-                    v-if="record.url"
-                    :href="record.url"
+                    v-if="safeHttpUrl(record.url)"
+                    :href="safeHttpUrl(record.url)!"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="table-link"
                   >
                     {{ record.url }}
                   </a>
+                  <span v-else-if="record.url" class="muted">{{ record.url }}</span>
                   <span v-else class="muted">—</span>
                 </td>
               </template>
@@ -1159,9 +1259,14 @@ function useLatestRevision() {
               maxlength="20000"
               @input="changed"
             />
-            <select v-else-if="f.type === 'person'" v-model="form[f.key]" :required="f.required" @change="changed">
+            <select v-else-if="f.type === 'person'" v-model="form[f.key]" :required="f.required" @change="handlePersonFieldChange(f.key)">
               <option value="">未選定</option>
-              <option v-for="p in app.people" :key="p.id" :value="p.id" :disabled="!p.active">
+              <option
+                v-for="p in app.people"
+                :key="p.id"
+                :value="p.id"
+                :disabled="!p.active || (modalKind === 'delegations' && f.key === 'delegatePersonId' && p.id === form.personId)"
+              >
                 {{ p.name }}{{ p.active ? '' : '（停用）' }}
               </option>
             </select>
@@ -1176,7 +1281,14 @@ function useLatestRevision() {
               <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
             <select v-else-if="f.type === 'select'" v-model="form[f.key]" @change="changed">
-              <option v-for="s in f.options" :key="s" :value="s">{{ stateLabels[s] || s }}</option>
+              <option
+                v-for="s in f.options"
+                :key="s"
+                :value="s"
+                :disabled="modalKind === 'issues' && f.key === 'status' && s === 'closed' && (!selected || !['verification', 'closed'].includes(selected.status))"
+              >
+                {{ stateLabels[s] || s }}
+              </option>
             </select>
             <input v-else-if="f.type === 'checkbox'" v-model="form[f.key]" type="checkbox" @change="changed" />
             <input
@@ -1212,7 +1324,7 @@ function useLatestRevision() {
       </div>
 
       <p v-if="modalKind === 'credentials' && selected" class="form-section-note">
-        帳號與密碼留白會保留原值；秘密不會預先填回表單。
+        帳號、密碼與備註留白會保留原值；秘密不會預先填回表單。
       </p>
       <p class="form-section-note">
         操作人員為自選且未驗證。{{ dirty ? '內容尚未儲存。' : '' }}
@@ -1240,16 +1352,20 @@ function useLatestRevision() {
   </Modal>
 
   <!-- Revision History Right Drawer -->
-  <Modal :open="historyOpen" title="修訂歷程" variant="drawer" wide @close="historyOpen = false">
+  <Modal :open="historyOpen" title="修訂歷程" variant="drawer" wide @close="historySession++; historyOpen = false">
     <p class="muted">操作者為自選、身分未驗證。</p>
-    <article v-for="event in history" :key="event.id" class="comment">
-      <small class="tabular-nums">{{ event.createdAt }} · {{ event.action }} · {{ personName(event.actorPersonId) }}</small>
-      <div v-if="activeKind === 'reports'" class="report-content">
-        <div><small>今日完成</small><p>{{ event.snapshot?.completed || '尚未填寫' }}</p></div>
-        <div><small>明日預計</small><p>{{ event.snapshot?.nextPlan || '尚未填寫' }}</p></div>
-      </div>
-      <pre v-else>{{ JSON.stringify(event.snapshot, null, 2) }}</pre>
-    </article>
-    <p v-if="!history.length" class="muted">尚無歷程。</p>
+    <ErrorBanner :message="historyError" />
+    <p v-if="historyLoading" role="status">載入歷程中…</p>
+    <template v-else>
+      <article v-for="event in history" :key="event.id" class="comment">
+        <small class="tabular-nums">{{ formatShortTime(event.createdAt) }} · {{ event.action }} · {{ personName(event.actorPersonId) }}</small>
+        <div v-if="activeKind === 'reports'" class="report-content">
+          <div><small>今日完成</small><p>{{ event.snapshot?.completed || '尚未填寫' }}</p></div>
+          <div><small>明日預計</small><p>{{ event.snapshot?.nextPlan || '尚未填寫' }}</p></div>
+        </div>
+        <pre v-else>{{ JSON.stringify(event.snapshot, null, 2) }}</pre>
+      </article>
+      <p v-if="!historyError && !history.length" class="muted">尚無歷程。</p>
+    </template>
   </Modal>
 </template>

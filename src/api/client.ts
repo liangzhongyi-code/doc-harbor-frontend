@@ -17,7 +17,7 @@ export async function request<T>(path:string,options:{method?:string;body?:unkno
 export const query=(values:Record<string,unknown>)=>{const p=new URLSearchParams();Object.entries(values).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=='')p.set(k,String(v))});return p.size?'?'+p.toString():''};
 export const api={
  async me(){const me=await request<Me>('/me');csrfToken=me.csrfToken;return me},
- people:(signal?:AbortSignal)=>request<Page<Person>>('/people', {signal}),
+ people:(params?:Record<string,unknown>|AbortSignal,signal?:AbortSignal)=>params instanceof AbortSignal?request<Page<Person>>('/people',{signal:params}):request<Page<Person>>('/people'+query(params||{}),{signal}),
  projects:(params:Record<string,unknown>={},signal?:AbortSignal)=>request<Page<Project>>('/projects'+query(params),{signal}),
  project:(id:string,signal?:AbortSignal)=>request<Project>('/projects/'+encodeURIComponent(id),{signal}),
  requirements:(project:string,params:Record<string,unknown>={},signal?:AbortSignal)=>request<Page<Requirement>>('/projects/'+encodeURIComponent(project)+'/requirements'+query(params),{signal}),

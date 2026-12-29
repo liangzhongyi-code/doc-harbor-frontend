@@ -40,6 +40,24 @@
   flex: none;
 }
 
+.drawer-close-btn {
+  display: none;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--shell-muted);
+  flex: none;
+}
+
+.drawer-close-btn:hover:not(:disabled) {
+  background: var(--shell-hover);
+  border-color: transparent;
+  color: var(--shell-fg);
+}
+
 .app-shell.is-collapsed .nav-rail-header {
   padding: 0;
   justify-content: center;
@@ -333,6 +351,15 @@
     transform: translateX(0);
   }
 
+  .app-shell.mobile-open .drawer-close-btn {
+    display: inline-flex;
+  }
+
+  .app-shell.is-collapsed .nav-rail-header {
+    padding: 0 var(--space-4);
+    justify-content: space-between;
+  }
+
   .app-shell.is-collapsed .rail-brand-text,
   .app-shell.is-collapsed .rail-group-label,
   .app-shell.is-collapsed .rail-link-text {
@@ -372,13 +399,21 @@
   }
 
   .topbar-actions {
-    margin-left: auto;
+    width: 100%;
+    justify-content: flex-end;
     flex-wrap: wrap;
+  }
+
+  .actor-control {
+    flex: 1 1 0;
   }
 
   .actor-control select,
   .topbar .theme-picker {
     height: 38px;
     min-height: 38px;
+    flex: 1 1 0;
+    width: auto;
+    max-width: none;
   }
 }

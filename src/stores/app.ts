@@ -40,8 +40,17 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function refreshPeople() {
-    const result = await api.people();
-    people.value = result.items || [];
+    const first = await api.people({ page: 1, pageSize: 100 });
+    const collected = [...(first.items || [])];
+    const total = Number(first.total || collected.length);
+    const pageSize = Math.max(1, Number(first.pageSize || 100));
+    const totalPages = Math.min(20, Math.ceil(total / pageSize));
+    for (let current = 2; current <= totalPages && collected.length < total; current++) {
+      const next = await api.people({ page: current, pageSize });
+      if (!next.items?.length) break;
+      collected.push(...next.items);
+    }
+    people.value = collected;
     if (actorId.value && !people.value.some(p => p.id === actorId.value && p.active)) {
       setActor(null);
     }

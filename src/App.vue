@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   BookOpen,
@@ -77,7 +77,19 @@ const breadcrumb = computed<{ group: string; current: string }>(() => {
   return { group: '工作區', current: '所有專案' };
 });
 
-onMounted(app.initialize);
+function handleGlobalKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && mobileOpen.value) {
+    mobileOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  void app.initialize();
+  window.addEventListener('keydown', handleGlobalKeydown);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleGlobalKeydown);
+});
 </script>
 
 <template>
@@ -93,7 +105,7 @@ onMounted(app.initialize);
         <button
           v-if="mobileOpen"
           type="button"
-          class="quiet icon mobile-only"
+          class="drawer-close-btn"
           aria-label="關閉導覽選單"
           @click="mobileOpen = false"
         >

@@ -80,7 +80,7 @@ function descendants(item:any,type:string){
  if(type==='requirement')members.push(...store.documents.filter((x:any)=>x.requirementId===item.id&&!x.deleted));
  return members;
 }
-function trash(item:any,type:string,projectId?:string){const members=descendants(item,type);manualTrashChanged(store,{members},'trash',fail);members.forEach(x=>{x.deleted=true;if(store.manualNodes.includes(x)){x.state='trashed';x.revision++;x.updatedAt=now()}});store.trash.push({id:item.id,revision:item.revision,title:item.title||item.name,kind:type,...(type==='leave'?{personId:item.personId,personName:item.personName||store.people.find((p:any)=>p.id===item.personId)?.name,startAt:item.startAt,endAt:item.endAt,allDay:item.allDay}:{}),projectId:projectId||item.projectId,deletedAt:now(),members});}
+function trash(item:any,type:string,projectId?:string){const members=descendants(item,type);manualTrashChanged(store,{members},'trash',fail);members.forEach(x=>{x.deleted=true;if(store.manualNodes.includes(x)){x.state='trashed';x.revision++;x.updatedAt=now()}});store.trash.push({id:item.id,revision:item.revision,title:item.title||item.name,kind:type,...(type==='release'?{version:item.version}:{}),...(type==='duty'?{scope:item.scope}:{}),...(type==='report'?{date:item.date,personId:item.personId}:{}),...(type==='delegation'?{personId:item.personId,delegatePersonId:item.delegatePersonId,scope:item.scope}:{}),...(type==='leave'?{personId:item.personId,personName:item.personName||store.people.find((p:any)=>p.id===item.personId)?.name,startAt:item.startAt,endAt:item.endAt,allDay:item.allDay}:{}),projectId:projectId||item.projectId,deletedAt:now(),members});}
 trash(recycled,'document',projectA);
 function attachmentUrl(key:string){return store.attachments.find((x:any)=>x.id===key)?.url||''}
 (globalThis as any).__previewAttachmentUrl=attachmentUrl;
@@ -125,7 +125,8 @@ async function dispatch(ctx:any):Promise<Response>{
  if(parts[0]==='projects'){
   if(parts.length===1){
    if(method==='POST'){if(!body.name?.trim())fail('請輸入專案名稱。');const project=entity({name:body.name.trim(),description:body.description||''});store.projects.push(project);return ok(project,201)}
-   const list=store.projects.filter((x:any)=>!x.deleted&&(!params.get('state')||(params.get('state')==='archived'?!!x.archivedAt:!x.archivedAt))&&x.name.includes(params.get('q')||''));
+   const term=(params.get('q')||'').trim().toLocaleLowerCase();
+   const list=store.projects.filter((x:any)=>!x.deleted&&(!params.get('state')||(params.get('state')==='archived'?!!x.archivedAt:!x.archivedAt))&&(!term||String(x.name||'').toLocaleLowerCase().includes(term)||String(x.description||'').toLocaleLowerCase().includes(term)));
    return ok(page(list.map((p:any)=>({...p,documentCount:store.documents.filter((d:any)=>d.projectId===p.id&&!d.deleted).length,requirementCount:store.requirements.filter((r:any)=>r.projectId===p.id&&!r.deleted).length}))));
   }
   const project=find(store.projects,parts[1]);
@@ -168,7 +169,7 @@ async function dispatch(ctx:any):Promise<Response>{
   const entry=store.trash.find((t:any)=>t.id===parts[1])||fail('回收項目已不存在。',404);
   if(entry.kind==='manual-node'&&body.revision!==entry.revision)fail('回收項目已被修改，請重新讀取。',409,'REVISION_CONFLICT');
   if(entry.kind==='delegation'&&entry.members.some((row:any)=>row.leaveId))return fail('這筆代理由假單連動，請從假單還原。',409);
-  if(parts[2]==='restore'){manualTrashChanged(store,entry,'restore',fail);entry.members.forEach((x:any)=>{x.deleted=false;delete x.deletedAt;if(x.kind==='credentials')x.active=false;if(store.manualNodes.includes(x)){x.state='active';x.revision++;x.updatedAt=now()}});store.trash=store.trash.filter((t:any)=>t!==entry);return ok({restored:true})}
+  if(parts[2]==='restore'){if(entry.kind!=='project'&&entry.projectId){const parentProject=store.projects.find((p:any)=>p.id===entry.projectId);if(!parentProject||parentProject.deleted)fail('所屬專案仍在回收桶中，請先還原專案。',409);if(parentProject.archivedAt||parentProject.state==='archived')fail('所屬專案已歸檔，請先取消歸檔。',409)}manualTrashChanged(store,entry,'restore',fail);entry.members.forEach((x:any)=>{x.deleted=false;delete x.deletedAt;if(x.kind==='credentials')x.active=false;if(store.manualNodes.includes(x)){x.state='active';x.revision++;x.updatedAt=now()}});store.trash=store.trash.filter((t:any)=>t!==entry);return ok({restored:true})}
   if(parts[2]==='purge'){if(!body.confirm)fail('請先確認永久清除。');const members=[...new Set([...entry.members,...manualPurgeMembers(store,entry)])];manualTrashChanged(store,{...entry,members},'purge',fail);members.forEach((x:any)=>{x.deleted=true;x.purged=true;if(store.manualNodes.includes(x)){x.state='purged';x.revision++;x.updatedAt=now()}});store.trash=store.trash.filter((t:any)=>t!==entry&&!members.some((row:any)=>row.id===t.id));return ok({purged:true})}
  }
  if(parts[parts.length-1]==='attachments'&&method==='POST'){

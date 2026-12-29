@@ -37,7 +37,8 @@ const previewPlugin={
       return replaceRequired(source,'createWebHistory','createWebHashHistory',file);
     }
     if(file===normalized(path.join(app,'stores/app.ts'))){
-      return replaceRequired(source,"localStorage.getItem('doc-harbor-theme')","localStorage.getItem('doc-harbor-preview-theme')||'dark'",file);
+      source=replaceRequired(source,"localStorage.getItem('doc-harbor-theme')","localStorage.getItem('doc-harbor-preview-theme')||'dark'",file);
+      return replaceRequired(source,"localStorage.setItem('doc-harbor-theme'","localStorage.setItem('doc-harbor-preview-theme'",file);
     }
     if(file===normalized(path.join(app,'components/DocumentWorkspace.vue'))){
       source=replaceRequired(source,":src=\"'/api/versions/'+version.id+'/preview'\"",':srcdoc="previewVersionHtml(version.id)"',file);

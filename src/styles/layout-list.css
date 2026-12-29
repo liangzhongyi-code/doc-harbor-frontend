@@ -39,8 +39,21 @@
 }
 
 .table-link {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.table-top td {
+  vertical-align: top;
+}
+
+.env-name-cell {
+  min-width: 130px;
+}
+
+.env-url-cell {
+  min-width: 180px;
   overflow-wrap: anywhere;
 }
 
@@ -81,6 +94,16 @@
 
 .contact-table-wrap {
   margin-bottom: var(--space-3);
+}
+
+.contact-table-wrap th:first-child,
+.contact-table-wrap td:first-child {
+  min-width: 140px;
+}
+
+.contact-table-wrap th:not(:first-child),
+.contact-table-wrap td:not(:first-child) {
+  white-space: nowrap;
 }
 
 .contact-current {
@@ -445,7 +468,9 @@ article.record-row:last-of-type {
 
 .release-notes {
   margin: 4px 0 0;
+  min-width: 220px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 1.6;
@@ -461,6 +486,20 @@ article.record-row:last-of-type {
 @media (max-width: 760px) {
   .overview {
     padding: var(--space-4) var(--page-gutter) var(--space-6);
+  }
+
+  .kpi-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpi-grid-3 > .kpi-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .people-name-input,
+  .filter-select-wide {
+    width: 100%;
+    flex: 1 1 100%;
   }
 
   .project-grid,

@@ -14,12 +14,15 @@ const activeCount = computed(() => app.people.filter(p => p.active).length);
 const inactiveCount = computed(() => app.people.filter(p => !p.active).length);
 
 async function create() {
+  const trimmed = name.value.trim();
+  if (!trimmed || busy.value) return;
   busy.value = true;
   error.value = '';
   try {
-    await api.post('/people', { name: name.value });
+    await api.post('/people', { name: trimmed });
     name.value = '';
     await app.refreshPeople();
+    app.notify('已新增人員');
   } catch (e) {
     error.value = (e as Error).message;
   } finally {
@@ -28,22 +31,34 @@ async function create() {
 }
 
 async function rename(id: string, revision: number, current: string) {
+  if (busy.value) return;
   const next = prompt('人員姓名', current);
   if (next === null || !next.trim()) return;
+  busy.value = true;
+  error.value = '';
   try {
     await api.patch('/people/' + id, { revision, name: next.trim() });
     await app.refreshPeople();
+    app.notify('人員姓名已更新');
   } catch (e) {
     error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
   }
 }
 
 async function toggle(id: string, revision: number, active: boolean) {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = '';
   try {
     await api.patch('/people/' + id, { revision, active: !active });
     await app.refreshPeople();
+    app.notify(active ? '人員已停用' : '人員已重新啟用');
   } catch (e) {
     error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
   }
 }
 </script>
@@ -84,7 +99,7 @@ async function toggle(id: string, revision: number, active: boolean) {
         aria-label="新增人員姓名"
         placeholder="輸入新人員姓名"
         required
-        maxlength="120"
+        maxlength="100"
       />
       <button class="primary" :disabled="busy || !name.trim()">
         <Plus :size="15" aria-hidden="true" />新增人員
@@ -118,8 +133,8 @@ async function toggle(id: string, revision: number, active: boolean) {
               </td>
               <td class="col-actions">
                 <div class="table-actions">
-                  <button class="btn-sm" @click="rename(p.id, p.revision, p.name)">改名</button>
-                  <button class="btn-sm quiet" @click="toggle(p.id, p.revision, p.active)">
+                  <button type="button" class="btn-sm" :disabled="busy" @click="rename(p.id, p.revision, p.name)">改名</button>
+                  <button type="button" class="btn-sm quiet" :disabled="busy" @click="toggle(p.id, p.revision, p.active)">
                     {{ p.active ? '停用' : '重新啟用' }}
                   </button>
                 </div>

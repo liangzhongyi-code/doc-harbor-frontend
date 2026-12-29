@@ -508,13 +508,14 @@ tbody tr:last-child td {
   font-weight: 600;
   text-align: left;
   white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
 .table-title-btn:hover:not(:disabled) {
   background: transparent;
   border-color: transparent;
-  color: var(--accent);
+  color: var(--link);
 }
 
 .table-subline {
@@ -701,14 +702,16 @@ dialog::backdrop {
   background: var(--backdrop);
 }
 
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 dialog.compact {
+  inset: 0;
   width: min(600px, calc(100vw - 32px));
   height: fit-content;
   max-height: min(800px, calc(100dvh - 48px));
-  left: 50vw;
-  right: auto;
-  transform: translateX(-50%);
-  margin: auto 0;
+  margin: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -923,11 +926,26 @@ dialog.drawer.wide {
   display: flex;
   gap: 8px;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   margin-bottom: var(--space-3);
 }
 
+.breadcrumb > a,
+.breadcrumb > span:not(:last-child) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.breadcrumb > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .breadcrumb a:hover {
-  color: var(--accent);
+  color: var(--link);
 }
 
 @media (max-width: 960px) {

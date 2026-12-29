@@ -156,7 +156,19 @@ export function payloadFor(kind: string, form: Record<string, any>) {
     if (['projectIds', 'credentialIds'].includes(f.key)) {
       result[f.key] = typeof value === 'string' ? value.split(',').map(s => s.trim()).filter(Boolean) : value || [];
     } else if (f.type === 'datetime-local') {
-      result[f.key] = value ? new Date(value + ':00+08:00').toISOString() : null;
+      if (!value) {
+        result[f.key] = null;
+      } else {
+        const raw = String(value).trim();
+        const isoSource = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)
+          ? raw + ':00+08:00'
+          : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(raw)
+            ? raw + '+08:00'
+            : raw;
+        const parsed = new Date(isoSource);
+        if (!Number.isFinite(parsed.getTime())) throw new Error(`${f.label}格式無效，請重新選擇時間。`);
+        result[f.key] = parsed.toISOString();
+      }
     } else if (f.type === 'checkbox') {
       result[f.key] = !!value;
     } else {

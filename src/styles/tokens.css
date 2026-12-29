@@ -64,11 +64,12 @@
   --muted: #94a3b8;
 
   /* Action Color (Indigo) vs Sidebar Brand Color (Warm Amber) */
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
   --accent-fg: #ffffff;
   --accent-soft: rgba(99, 102, 241, 0.16);
   --accent-border: rgba(129, 140, 248, 0.36);
+  --link: #818cf8;
 
   --brand: #f59e0b;
   --brand-fg: #0f172a;
@@ -80,7 +81,7 @@
   --shell-border: #1e2636;
   --shell-fg: #f1f5f9;
   --shell-muted: #94a3b8;
-  --shell-group: #64748b;
+  --shell-group: #8392a7;
   --shell-hover: #1a2232;
   --shell-control-bg: #141a24;
   --shell-control-border: #2c374b;
@@ -157,13 +158,14 @@
 
   --fg: #0f172a;
   --fg-secondary: #334155;
-  --muted: #64748b;
+  --muted: #4e5d73;
 
   --accent: #4f46e5;
   --accent-hover: #4338ca;
   --accent-fg: #ffffff;
   --accent-soft: #eef2ff;
   --accent-border: #c7d2fe;
+  --link: #4338ca;
 
   --brand: #f59e0b;
   --brand-fg: #111827;
@@ -174,7 +176,7 @@
   --shell-border: #27324a;
   --shell-fg: #f8fafc;
   --shell-muted: #94a3b8;
-  --shell-group: #64748b;
+  --shell-group: #8e9eb5;
   --shell-hover: #253047;
   --shell-control-bg: #131927;
   --shell-control-border: #33415c;
@@ -233,13 +235,14 @@
 
   --fg: #1f2937;
   --fg-secondary: #374151;
-  --muted: #64748b;
+  --muted: #4e5d73;
 
-  --accent: #1677ff;
-  --accent-hover: #0958d9;
+  --accent: #0958d9;
+  --accent-hover: #003eb3;
   --accent-fg: #ffffff;
   --accent-soft: #eff6ff;
   --accent-border: #bfdbfe;
+  --link: #0958d9;
 
   --brand: #00b980;
   --brand-fg: #052e20;
@@ -250,7 +253,7 @@
   --shell-border: #313c40;
   --shell-fg: #f8fafc;
   --shell-muted: #b0bec5;
-  --shell-group: #78909c;
+  --shell-group: #92a6b2;
   --shell-hover: #303b3f;
   --shell-control-bg: #1b2225;
   --shell-control-border: #3b484d;
@@ -316,9 +319,10 @@
   --accent-fg: #ffffff;
   --accent-soft: #f0fdfa;
   --accent-border: #99f6e4;
+  --link: #0f766e;
 
   --brand: #e86f4a;
-  --brand-fg: #ffffff;
+  --brand-fg: #1c1411;
   --brand-text: #c44e2b;
   --brand-soft: #fff4f0;
 
@@ -326,7 +330,7 @@
   --shell-border: #38332f;
   --shell-fg: #faf8f5;
   --shell-muted: #bfb7ae;
-  --shell-group: #8a8076;
+  --shell-group: #a69c92;
   --shell-hover: #36312d;
   --shell-control-bg: #1d1a18;
   --shell-control-border: #4a433d;
@@ -392,6 +396,7 @@
   --accent-fg: #ffffff;
   --accent-soft: #eff6ff;
   --accent-border: #bfdbfe;
+  --link: #2563eb;
 
   --brand: #7c3aed;
   --brand-fg: #ffffff;
@@ -402,7 +407,7 @@
   --shell-border: #2e2a45;
   --shell-fg: #f8fafc;
   --shell-muted: #b8b3d1;
-  --shell-group: #7d779e;
+  --shell-group: #9c96bd;
   --shell-hover: #2d2944;
   --shell-control-bg: #161322;
   --shell-control-border: #403a5e;
@@ -468,6 +473,7 @@
   --accent-fg: #ffffff;
   --accent-soft: #f0f9ff;
   --accent-border: #bae6fd;
+  --link: #0369a1;
 
   --brand: #2dd4bf;
   --brand-fg: #0f172a;
@@ -478,7 +484,7 @@
   --shell-border: #253b34;
   --shell-fg: #f0fdfa;
   --shell-muted: #a7c4bc;
-  --shell-group: #6d8f85;
+  --shell-group: #8cb0a5;
   --shell-hover: #233832;
   --shell-control-bg: #111d1a;
   --shell-control-border: #324d45;

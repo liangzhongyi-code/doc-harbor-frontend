@@ -9,17 +9,17 @@ interface BackupConfig {maxBytes:number;maxOriginalBytes:number;maxEntries:numbe
 const props=defineProps<{mode:'import'|'export';projectId?:string;projectName?:string}>();
 const emit=defineEmits<{imported:[projectId:string]}>();
 const open=ref(false),busy=ref(false),reading=ref(false),configLoading=ref(false),error=ref('');
-const config=ref<BackupConfig|null>(null),file=ref<File|null>(null),manifest=ref<Record<string,unknown>|null>(null),confirmed=ref(false);
+const config=ref<BackupConfig|null>(null),file=ref<File|null>(null),manifest=ref<Record<string,unknown>|null>(null),confirmed=ref(false),fileInput=ref<HTMLInputElement>();
 let alive=true,session=0,readSequence=0,key=operationKey(),controller:AbortController|null=null;
 const title=computed(()=>props.mode==='import'?'匯入專案備份':'匯出文件備份');
 const pending=computed(()=>busy.value||reading.value||configLoading.value);
 const canImport=computed(()=>!!config.value&&!!manifest.value&&confirmed.value&&!pending.value);
 const limitText=computed(()=>config.value?(config.value.maxBytes/1024/1024).toLocaleString('zh-TW',{maximumFractionDigits:2})+' MiB':'讀取中');
 
-function clear(){session++;readSequence++;controller?.abort();controller=null;open.value=false;file.value=null;manifest.value=null;confirmed.value=false;busy.value=false;reading.value=false;configLoading.value=false;error.value='';key=operationKey()}
-function mayLeave(){return !pending.value&&(!file.value||confirm('備份尚未匯入，確定捨棄選檔並離開？'))}
+function clear(){session++;readSequence++;controller?.abort();controller=null;open.value=false;file.value=null;manifest.value=null;confirmed.value=false;busy.value=false;reading.value=false;configLoading.value=false;error.value='';key=operationKey();if(fileInput.value)fileInput.value.value=''}
+function mayLeave(){return !pending.value&&(!manifest.value||confirm('備份尚未匯入，確定捨棄選檔並離開？'))}
 function close(){if(mayLeave())clear()}
-function preventUnload(event:BeforeUnloadEvent){if(pending.value||file.value){event.preventDefault();event.returnValue=''}}
+function preventUnload(event:BeforeUnloadEvent){if(pending.value||manifest.value){event.preventDefault();event.returnValue=''}}
 onBeforeRouteLeave(mayLeave);onBeforeRouteUpdate(mayLeave);
 onMounted(()=>window.addEventListener('beforeunload',preventUnload));
 onBeforeUnmount(()=>{alive=false;clear();window.removeEventListener('beforeunload',preventUnload)});
@@ -88,7 +88,7 @@ async function exportBackup(){
   <p v-else-if="config" class="muted">備份檔上限：{{limitText}}。所有內容仍由伺服器驗證。</p>
   <button v-if="!config&&!configLoading" type="button" data-action="reload-config" @click="loadConfig">重試讀取上限</button>
   <template v-if="mode==='import'">
-   <label>備份 JSON 檔案<input type="file" accept=".json,application/json" :disabled="!config||busy||configLoading" @change="choose"/></label>
+   <label>備份 JSON 檔案<input ref="fileInput" type="file" accept=".json,application/json" :disabled="!config||busy||configLoading" @change="choose"/></label>
    <p v-if="file">已選擇：{{file.name}}</p>
    <p v-if="reading" role="status">檢查檔案中…</p>
    <p class="muted">可直接選擇舊版 v1 JSON 或新版文件備份，不需自行轉換格式。</p>

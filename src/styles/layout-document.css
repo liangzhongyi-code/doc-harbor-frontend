@@ -47,6 +47,13 @@
   text-align: center;
 }
 
+.sidebar .pagination .pagination-controls {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .sidebar .pagination button {
   white-space: nowrap;
   padding: 6px;
@@ -66,6 +73,8 @@
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   background: transparent;
   padding: 9px 10px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .doc-item.active {
@@ -129,8 +138,13 @@
 }
 
 .reading-content a {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
+}
+
+.reading-content :is(h1, h2, h3, h4, h5, h6),
+.comment {
+  scroll-margin-top: 72px;
 }
 
 .reading-content img {
@@ -184,7 +198,7 @@
 }
 
 .toc a:hover {
-  color: var(--accent);
+  color: var(--link);
 }
 
 .original-frame {
@@ -286,7 +300,7 @@
 
 .manual-row.selected {
   background: var(--brand-soft);
-  border-left-color: var(--brand);
+  border-left: 2px solid var(--brand);
 }
 
 .manual-open[aria-current='page'] {
@@ -716,6 +730,7 @@
 }
 
 .editor-colors {
+  position: relative;
   flex: none;
 }
 
@@ -747,7 +762,7 @@
 .color-palette {
   position: absolute;
   top: calc(100% + 6px);
-  right: 8px;
+  right: 0;
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(3, 36px);

@@ -54,7 +54,11 @@ async function load() {
   }
 }
 
-watch([page, state], load);
+watch(page, load);
+watch(state, () => {
+  if (page.value !== 1) page.value = 1;
+  else void load();
+});
 watch(q, () => {
   clearTimeout(timer);
   timer = setTimeout(() => {
@@ -68,11 +72,24 @@ onBeforeUnmount(() => {
   clearTimeout(timer);
 });
 
+function closeCreate() {
+  if (busy.value) return;
+  open.value = false;
+  name.value = '';
+  description.value = '';
+  formError.value = '';
+}
+
 async function create() {
+  const trimmedName = name.value.trim();
+  if (!trimmedName) {
+    formError.value = '請輸入專案名稱。';
+    return;
+  }
   busy.value = true;
   formError.value = '';
   try {
-    await api.post('/projects', { name: name.value, description: description.value }, createKey);
+    await api.post('/projects', { name: trimmedName, description: description.value }, createKey);
     open.value = false;
     name.value = '';
     description.value = '';
@@ -149,9 +166,15 @@ async function create() {
 
     <div v-else-if="!items.length" class="empty">
       <div class="empty-icon"><FolderOpen :size="22" aria-hidden="true" /></div>
-      <h2>{{ q ? '找不到符合的專案' : '建立第一個專案' }}</h2>
-      <p>文件與需求可以分開整理，各專案保留自己的 API 工作台。</p>
-      <button v-if="!q" class="primary" @click="open = true"><Plus :size="15" aria-hidden="true" />建立專案</button>
+      <h2>{{ q ? '找不到符合的專案' : state === 'archived' ? '尚無已歸檔專案' : '建立第一個專案' }}</h2>
+      <p>
+        {{
+          state === 'archived'
+            ? '歸檔的專案會保留在此清單供唯讀查閱，可隨時取消歸檔。'
+            : '文件與需求可以分開整理，各專案保留自己的 API 工作台。'
+        }}
+      </p>
+      <button v-if="!q && state !== 'archived'" class="primary" @click="open = true"><Plus :size="15" aria-hidden="true" />建立專案</button>
     </div>
 
     <div v-else class="project-grid">
@@ -178,14 +201,14 @@ async function create() {
     <Pagination :page="page" :total="total" :loading="loading" unit="個專案" @change="page = $event" />
   </section>
 
-  <Modal :open="open" title="建立專案" :busy="busy" @close="open = false">
+  <Modal :open="open" title="建立專案" :busy="busy" @close="closeCreate">
     <form id="project-create" @submit.prevent="create">
-      <label>專案名稱<input v-model="name" required maxlength="160" autofocus /></label>
+      <label>專案名稱<input v-model="name" required maxlength="150" autofocus /></label>
       <label>說明<textarea v-model="description" rows="4" maxlength="4000" /></label>
       <ErrorBanner :message="formError" />
     </form>
     <template #actions>
-      <button :disabled="busy" @click="open = false">取消</button>
+      <button type="button" :disabled="busy" @click="closeCreate">取消</button>
       <button form="project-create" class="primary" :disabled="busy || !name.trim()">
         {{ busy ? '建立中…' : '建立專案' }}
       </button>

@@ -45,7 +45,7 @@ onBeforeUnmount(() => requests.cancel());
       <div>
         <h2>目前聯絡人</h2>
         <small v-if="at" class="tabular-nums">
-          查詢時間：{{ new Date(at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }) }}（台北時間）
+          查詢時間：{{ new Date(at).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) }}（台北時間）
         </small>
       </div>
       <button class="btn-sm" :disabled="loading" @click="load">
